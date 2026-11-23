@@ -7,4 +7,5 @@ Export-Package: org.eclipse.albireo.core,org.eclipse.albireo.internal;
  x-internal:=true
 Require-Bundle: org.eclipse.swt
 Bundle-Version: 0.0.3.v20081031
+Bundle-RequiredExecutionEnvironment: J2SE-1.5
 

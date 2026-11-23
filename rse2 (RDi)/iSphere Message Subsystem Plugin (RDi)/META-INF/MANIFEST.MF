@@ -21,5 +21,6 @@ Require-Bundle: org.eclipse.ui,
  biz.isphere.base,
  biz.isphere.messagesubsystem,
  biz.isphere.rse
+Bundle-RequiredExecutionEnvironment: J2SE-1.5
 Bundle-ActivationPolicy: lazy
 Eclipse-LazyStart: true

@@ -44,3 +44,4 @@ Export-Package: org.tn5250j,
  org.tn5250j.tools.filters,
  org.tn5250j.tools.logging,
  org.tn5250j.tools.system
+Bundle-RequiredExecutionEnvironment: J2SE-1.5

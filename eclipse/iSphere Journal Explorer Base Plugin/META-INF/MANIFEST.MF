@@ -7,6 +7,7 @@ Bundle-Activator: biz.isphere.journalexplorer.base.ISphereJournalExplorerBasePlu
 Bundle-Vendor: iSphere Project Team
 Require-Bundle: org.eclipse.core.runtime,
  com.ibm.etools.iseries.toolbox
+Bundle-RequiredExecutionEnvironment: J2SE-1.5
 Bundle-ActivationPolicy: lazy
 Eclipse-LazyStart: true
 Export-Package: biz.isphere.journalexplorer.base.as400.access,

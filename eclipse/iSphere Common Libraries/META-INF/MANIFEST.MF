@@ -44,3 +44,4 @@ Export-Package: com.google.gson,
  org.apache.commons.lang.mutable,
  org.apache.commons.lang.time,
  org.medfoster.sqljep
+Bundle-RequiredExecutionEnvironment: J2SE-1.5

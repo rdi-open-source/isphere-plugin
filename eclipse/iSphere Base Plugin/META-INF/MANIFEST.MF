@@ -24,6 +24,7 @@ Export-Package: biz.isphere.base.comparators,
  biz.isphere.base.swt.events,
  biz.isphere.base.swt.widgets,
  biz.isphere.base.versioncheck
+Bundle-RequiredExecutionEnvironment: J2SE-1.5
 Bundle-ActivationPolicy: lazy
 Eclipse-LazyStart: true
 Import-Package: org.eclipse.e4.ui.css.swt.theme

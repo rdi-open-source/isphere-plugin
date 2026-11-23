@@ -7,5 +7,6 @@ Bundle-Activator: biz.isphere.development.ISphereDevelopmentToolsPlugin
 Require-Bundle: org.eclipse.ui,
  org.eclipse.core.runtime,
  org.eclipse.jface.text
+Bundle-RequiredExecutionEnvironment: J2SE-1.5
 Bundle-ActivationPolicy: lazy
 Bundle-Vendor: iSphere Project Team

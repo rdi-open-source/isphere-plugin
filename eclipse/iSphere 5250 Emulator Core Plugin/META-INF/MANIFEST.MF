@@ -32,3 +32,4 @@ Export-Package: biz.isphere.tn5250j.core,
  biz.isphere.tn5250j.core.tn5250jpart,
  biz.isphere.tn5250j.core.tn5250jview
 Import-Package: biz.isphere.core
+Bundle-RequiredExecutionEnvironment: J2SE-1.5

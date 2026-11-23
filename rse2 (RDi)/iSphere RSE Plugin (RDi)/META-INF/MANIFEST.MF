@@ -47,5 +47,6 @@ Export-Package: biz.isphere.rse,
  biz.isphere.rse.preferencepages,
  biz.isphere.rse.preferences,
  biz.isphere.rse.spooledfiles
+Bundle-RequiredExecutionEnvironment: J2SE-1.5
 Bundle-ActivationPolicy: lazy
 Eclipse-LazyStart: true

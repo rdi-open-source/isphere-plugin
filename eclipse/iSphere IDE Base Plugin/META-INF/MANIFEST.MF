@@ -17,5 +17,6 @@ Export-Package: biz.isphere.ide.lpex.actions,
  biz.isphere.ide.lpex.helper,
  biz.isphere.ide.lpex.menu,
  biz.isphere.ide.lpex.menu.model
+Bundle-RequiredExecutionEnvironment: J2SE-1.5
 Bundle-ActivationPolicy: lazy
 Eclipse-LazyStart: true

@@ -15,6 +15,7 @@ Require-Bundle: org.eclipse.ui,
  biz.isphere.core,
  biz.isphere.adapter,
  biz.isphere.common.libraries
+Bundle-RequiredExecutionEnvironment: J2SE-1.5
 Bundle-ActivationPolicy: lazy
 Eclipse-LazyStart: true
 Export-Package: biz.isphere.joblogexplorer.action.rse,

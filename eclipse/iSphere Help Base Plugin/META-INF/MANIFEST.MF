@@ -5,3 +5,4 @@ Bundle-SymbolicName: biz.isphere.base.help;singleton:=true
 Bundle-Version: 6.3.0.r
 Bundle-Vendor: iSphere Project Team
 Require-Bundle: org.eclipse.help
+Bundle-RequiredExecutionEnvironment: J2SE-1.5
