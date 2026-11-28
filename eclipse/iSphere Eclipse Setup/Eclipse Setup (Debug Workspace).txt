@@ -58,3 +58,8 @@ iSphere Development Workspace
    f) Click "Validate Plug-ins". The problems should have been fixed.
 
 8) Launch an Eclipse Debug application as described in step 6).
+
+9) Optionally: For RDi 9.9 you MUST install the "Hamcrest 2.2 for JUnit 4" plugin, to make
+   the JUnit4 unit tests run.
+
+   tools400.de: https://www.tools400.de/products/hamcrest-junit4/

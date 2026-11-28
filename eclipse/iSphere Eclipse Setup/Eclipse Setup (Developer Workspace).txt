@@ -77,6 +77,10 @@ project from:
 
    ${workspace_loc}\iSphere Eclipse Setup\plug-ins\Java_Scoped_Template_Variables.zip
 
+For RDi 9.9 you MUST install the "Hamcrest 2.2 for JUnit 4" plugin, to make the
+JUnit4 unit tests run.
+
+tools400.de: https://www.tools400.de/products/hamcrest-junit4/
 
 Ant Home:
 ---------
