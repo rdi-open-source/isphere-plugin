@@ -99,6 +99,9 @@ public class HelpBuilder {
                 });
             }
 
+            LogUtil.debug("Resolving includes of html files: " + outputDirectory);
+            new IncludeResolver(projects).resolveIncludes(new File(outputDirectory));
+
         } catch (IOException e) {
             throw new JobCanceledException(e.getLocalizedMessage(), e);
         }
@@ -240,6 +243,9 @@ public class HelpBuilder {
         } else if (linkToFile.startsWith("/")) {
             // e.g.: href="/biz.isphere.base.help/html/sql/sql_reference.html"
             tBaseDir = new File(linkToFile);
+        } else if (linkToFile.length() > 0) {
+            // e.g.: link_to="toc/toc.xml#integration", same as "./toc/..."
+            tBaseDir = new File(currentFolder, linkToFile);
         } else {
             throw new IllegalArgumentException("Unexpected argument 'linkToFile' value: " + linkToFile);
         }
