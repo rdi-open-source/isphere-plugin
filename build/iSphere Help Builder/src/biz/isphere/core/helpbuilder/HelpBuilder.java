@@ -125,7 +125,15 @@ public class HelpBuilder {
 
     }
 
-    private String generateHtml(Toc[] tocs, String menuName) {
+    /**
+     * Returns the content of menu.js: the tree of the help with the label of
+     * the first table of contents as its root node, like the help of RDi.
+     *
+     * @param tocs - tables of contents, the first one is the main one
+     * @param menuName - id of the tree
+     * @return JavaScript code that writes the tree
+     */
+    public String generateHtml(Toc[] tocs, String menuName) {
 
         StringBuilder html = new StringBuilder();
 
@@ -135,7 +143,19 @@ public class HelpBuilder {
         html.append("document.write('\\");
         html.append("<ul id=\"" + menuName + "\" class=\"treeview\">");
         html.append(Configuration.NEW_LINE);
-        generateHtml(html, tocs[0].getTopics(), "", 1);
+        html.append(space(2));
+        html.append("<li><span>" + tocs[0].getLabel() + "</span>");
+        html.append(Configuration.NEW_LINE);
+        html.append(space(2));
+        html.append("<ul rel=\"open\">");
+        html.append(Configuration.NEW_LINE);
+        generateHtml(html, tocs[0].getTopics(), "", 2);
+        html.append(space(2));
+        html.append("</ul>");
+        html.append(Configuration.NEW_LINE);
+        html.append(space(2));
+        html.append("</li>");
+        html.append(Configuration.NEW_LINE);
         html.append("</ul>");
         html.append(Configuration.NEW_LINE);
         html.append("');");
