@@ -1201,6 +1201,7 @@
     </setAttribute>
     <setAttribute key="selected_workspace_bundles">
         <setEntry value="biz.isphere.adapter@default:default"/>
+        <setEntry value="biz.isphere.antcontrib@default:default"/>
         <setEntry value="biz.isphere.base.help@default:default"/>
         <setEntry value="biz.isphere.base@default:default"/>
         <setEntry value="biz.isphere.common.libraries@default:default"/>
@@ -1231,6 +1232,10 @@
         <setEntry value="biz.isphere.tn5250j.core@default:default"/>
         <setEntry value="biz.isphere.tn5250j.help@default:default"/>
         <setEntry value="biz.isphere.tn5250j.rse@default:default"/>
+        <setEntry value="biz.rapidfire.core@default:default"/>
+        <setEntry value="biz.rapidfire.help@default:default"/>
+        <setEntry value="biz.rapidfire.rse@default:default"/>
+        <setEntry value="biz.rapidfire.rsebase@default:default"/>
         <setEntry value="de.tools400.ifsprojects.buildcmd.junit@default:false"/>
         <setEntry value="de.tools400.ifsprojects.buildcmd.plugin@default:default"/>
         <setEntry value="de.tools400.ifsprojects.compile.junit@default:false"/>
@@ -1243,7 +1248,6 @@
         <setEntry value="de.tools400.ifsprojects.strpreprc.plugin@default:default"/>
         <setEntry value="de.tools400.lpex.irpgformatter.core.plugin@default:default"/>
         <setEntry value="de.tools400.lpex.menuextension.plugin@default:default"/>
-        <setEntry value="de.tools400.removecolorcodes.plugin@default:default"/>
         <setEntry value="de.tools400.rpgunit.cmone@default:default"/>
         <setEntry value="de.tools400.rpgunit.core.help@default:default"/>
         <setEntry value="de.tools400.rpgunit.core@default:default"/>

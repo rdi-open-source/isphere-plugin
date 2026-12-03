@@ -833,8 +833,6 @@
         <setEntry value="org.w3c.dom.svg@default:default"/>
     </setAttribute>
     <setAttribute key="selected_workspace_bundles">
-        <setEntry value="OpenClosedProjects@default:default"/>
-        <setEntry value="OpenClosedProjectsExtension@default:default"/>
         <setEntry value="biz.isphere.adapter@default:default"/>
         <setEntry value="biz.isphere.antcontrib@default:default"/>
         <setEntry value="biz.isphere.base.help@default:default"/>
@@ -860,9 +858,7 @@
         <setEntry value="biz.isphere.messagesubsystem.help@default:default"/>
         <setEntry value="biz.isphere.messagesubsystem.rse@default:default"/>
         <setEntry value="biz.isphere.messagesubsystem@default:default"/>
-        <setEntry value="biz.isphere.rcp@default:default"/>
         <setEntry value="biz.isphere.rse@default:default"/>
-        <setEntry value="biz.isphere.standalone@default:default"/>
         <setEntry value="biz.isphere.strpreprc.help@default:default"/>
         <setEntry value="biz.isphere.strpreprc@default:default"/>
         <setEntry value="biz.isphere.tn5250j.base@default:default"/>
@@ -873,9 +869,6 @@
         <setEntry value="biz.rapidfire.help@default:default"/>
         <setEntry value="biz.rapidfire.rse@default:default"/>
         <setEntry value="biz.rapidfire.rsebase@default:default"/>
-        <setEntry value="com.jcrcmds.base.rse@default:default"/>
-        <setEntry value="com.jcrcmds.base@default:default"/>
-        <setEntry value="com.jcrcmds.core@default:default"/>
         <setEntry value="de.tools400.ifsprojects.buildcmd.junit@default:false"/>
         <setEntry value="de.tools400.ifsprojects.buildcmd.plugin@default:default"/>
         <setEntry value="de.tools400.ifsprojects.compile.junit@default:false"/>
