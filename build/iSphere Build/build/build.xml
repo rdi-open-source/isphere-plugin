@@ -1131,6 +1131,8 @@
     *   Cleans the 'Doc' directory.
     *   Some files are not removed, because they contain release
     *   versions numbers that must be preserved from build to build.
+    *   A release removes the beta version, unless it is newer than the
+    *   release.
     * ===================================================================== -->
     <target name="cleanDocsDirectory" depends="cleanHelpPage" >
 
@@ -1167,6 +1169,22 @@
                         <exclude name=".settings/" />
                     </fileset>
                 </delete>
+
+                <!-- A beta version that is not newer than the release is obsolete -->
+                <!-- delete: [workspace]/[project]/docs/beta-version -->
+                <if>
+                    <and>
+                        <equals arg1="${files.beta.section.enabled}" arg2="false" />
+                        <not>
+                            <equals arg1="${build.pages.beta.version}" arg2="" trim="true" />
+                        </not>
+                        <available file="${target.ide.uload.dir}/${build.pages.beta.version}" type="dir" />
+                    </and>
+                    <then>
+                        <echo>Removing '${build.pages.beta.version}', because it holds no beta version newer than the release ...</echo>
+                        <delete dir="${target.ide.uload.dir}/${build.pages.beta.version}" failonerror="no" />
+                    </then>
+                </if>
             </else>
         </if>
 
