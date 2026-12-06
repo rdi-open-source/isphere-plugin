@@ -6,7 +6,10 @@
  *   This file is shared. It must be identical in the build projects of
  *   all products that use it. Never change it in one project only.
  *   Project specific settings belong into 'build.properties', the
- *   templates or the GitHub pages repository.
+ *   home page project (folder 'html': the home page and the 'files'
+ *   page; folder 'update-site': the template of the update site page;
+ *   'html/assets/project-logo.png': the logo of all pages) or the
+ *   GitHub pages repository.
  *
  *   The main switches to control the build process are:
  *
@@ -637,11 +640,13 @@
     <property name="build.dir" location="./.." />
     <property name="build.upload.dir" location="${build.dir}/upload" />
 
-    <!-- Set HTML update site properties -->
-    <property name="build.template.dir" location="${build.dir}/build/templates" />
-    <property name="build.template.dir.web" location="${build.template.dir}/template_updatesite_web" />
+    <!-- Set HTML update site properties. The template of the update site and
+         the project logo belong to the home page project, because the update
+         site is part of the GitHub pages. -->
+    <property name="build.homepage.dir" location="${workspace.home}/${build.homepage.project}" />
+    <property name="build.homepage.logo" location="${build.homepage.dir}/html/assets/project-logo.png" />
+    <property name="build.template.dir.web" location="${build.homepage.dir}/update-site" />
     <property name="build.template.dir.web.build_target" location="${build.template.dir.web}/eclipse/build_target" />
-    <property name="build.template.dir.web.assets" location="${build.template.dir.web}/eclipse/build_target/assets" />
     <property name="build.upload.dir.files" location="${build.upload.dir}/sf-files/${beta.dir}" />
     <property name="build.upload.dir.updateSite" location="${build.upload.dir}/sf-updatesite/${beta.dir}" />
     <property name="build.upload.dir.updateSite.eclipse" location="${build.upload.dir}/sf-updatesite/${beta.dir}/eclipse/${target.ide.sf.dir}" />
@@ -847,7 +852,7 @@
         <echo>Preparing directory structure ...</echo>
         <mkdir dir="${build.upload.dir.web}" />
 
-        <echo>Copying templates directory ...</echo>
+        <echo>Copying update site template ...</echo>
         <copy todir="${build.upload.dir.web}" >
             <fileset dir="${build.template.dir.web}" excludes="${target.ide.exclude.web.files}" />
         </copy>
@@ -883,6 +888,16 @@
 
         <echo>Renaming index.html ...</echo>
         <move file="${build.upload.dir.web.eclipse}/${build.target}_index.html" tofile="${build.upload.dir.web.eclipse}/index.html" />
+
+        <echo>Copying project logo ...</echo>
+        <fail message="Project logo not found: ${build.homepage.logo}" >
+            <condition>
+                <not>
+                    <available file="${build.homepage.logo}" type="file" />
+                </not>
+            </condition>
+        </fail>
+        <copy file="${build.homepage.logo}" todir="${build.upload.dir.web.eclipse.assets}" overwrite="true" />
 
         <!-- Remove the sections that are not relevant -->
         <htmlSection file="${build.upload.dir.web.eclipse}/index.html" name="MARKETPLACE" enabled="${build.marketplace.enabled}" />
