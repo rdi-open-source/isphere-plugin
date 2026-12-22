@@ -22,6 +22,9 @@ import java.net.URLClassLoader;
 import java.util.Locale;
 import java.util.Properties;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.junit.Test;
 
@@ -48,6 +51,8 @@ public class CheckNLSMessages {
 
     private final String defaultLocale = "en";
     private final String[] locales = new String[] { defaultLocale, "de", "nl", "it" };
+
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\d+\\}");
 
     /**
      * Verifies the NLS messages of the project.
@@ -91,6 +96,7 @@ public class CheckNLSMessages {
      */
     private void checkMessagesForLocales(Class<?> clazz, String nlsResource) throws Exception {
         System.out.println("Testing class: " + clazz.getName());
+        Properties defaultProperties = null;
         for (String locale : locales) {
             Locale.setDefault(new Locale(locale));
             resetNlsSuffixCache();
@@ -100,6 +106,11 @@ public class CheckNLSMessages {
             System.out.println("  Locale (" + locale + "):" + resourcePath);
 
             Properties properties = getPropertyResourceBundle(nlsMessagesObject, resourcePath);
+            if (defaultLocale.equalsIgnoreCase(locale)) {
+                defaultProperties = (Properties)properties.clone();
+            } else if (defaultProperties != null) {
+                checkPlaceholders(locale, defaultProperties, properties);
+            }
             checkMessagesForLocale(locale, resourcePath, nlsMessagesObject, properties);
         }
     }
@@ -171,6 +182,45 @@ public class CheckNLSMessages {
 
         assertEquals("ERROR:" + localeInfo + "Properties must be empty. Otherwise there are more properties than message constants.", 0,
             properties.size());
+    }
+
+    /**
+     * Verifies that each message of a locale has the same placeholders, e.g.
+     * <code>{0}</code>, as the message of the default locale.
+     * 
+     * @param locale - locale that is checked
+     * @param defaultProperties - messages of the default locale
+     * @param properties - messages of the locale
+     */
+    private void checkPlaceholders(String locale, Properties defaultProperties, Properties properties) {
+
+        String localeInfo = " (" + locale + ") ";
+
+        for (String key : properties.stringPropertyNames()) {
+            String defaultText = defaultProperties.getProperty(key);
+            if (defaultText == null) {
+                continue;
+            }
+            assertEquals("ERROR:" + localeInfo + "Placeholders must match the default locale: " + key, getPlaceholders(defaultText),
+                getPlaceholders(properties.getProperty(key)));
+        }
+    }
+
+    /**
+     * Returns the placeholders of a message, e.g. <code>{0}</code>.
+     * 
+     * @param messageText - message text
+     * @return placeholders, sorted
+     */
+    private Set<String> getPlaceholders(String messageText) {
+
+        Set<String> placeholders = new TreeSet<String>();
+        Matcher matcher = PLACEHOLDER.matcher(messageText);
+        while (matcher.find()) {
+            placeholders.add(matcher.group());
+        }
+
+        return placeholders;
     }
 
     /**

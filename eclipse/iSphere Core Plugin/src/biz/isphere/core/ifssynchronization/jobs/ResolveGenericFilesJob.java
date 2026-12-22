@@ -25,6 +25,7 @@ public class ResolveGenericFilesJob extends AbstractCompareStreamFilesJob {
         super(monitor, sharedValues);
     }
 
+    @Override
     protected int getNumWorkItems() {
         return 2;
     }
@@ -39,11 +40,11 @@ public class ResolveGenericFilesJob extends AbstractCompareStreamFilesJob {
             CompareStreamFilesSharedJobValues sharedValues = getSharedValues();
             CompareOptions compareOptions = getSharedValues().getCompareOptions();
 
-            consume(subMonitor, Messages.Task_Resolving_generic_items);
+            consume(subMonitor, Messages.Task_Resolving_generic_items_without_count);
             resolveGenericFiles(subMonitor, sharedValues.getLeftHandle(), sharedValues.getLeftConnectionName(), SyncIfsFileMode.LEFT_SYSTEM,
                 compareOptions.getIfsFileFilter(), compareOptions.isRegEx(), compareOptions.getMaxDepth());
 
-            consume(subMonitor, Messages.Task_Resolving_generic_items);
+            consume(subMonitor, Messages.Task_Resolving_generic_items_without_count);
             resolveGenericFiles(subMonitor, sharedValues.getRightHandle(), sharedValues.getRightConnectionName(), SyncIfsFileMode.RIGHT_SYSTEM,
                 compareOptions.getIfsFileFilter(), compareOptions.isRegEx(), compareOptions.getMaxDepth());
 

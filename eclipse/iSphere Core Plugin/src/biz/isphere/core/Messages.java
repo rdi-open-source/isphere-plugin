@@ -1826,6 +1826,8 @@ public class Messages extends NLS {
 
     public static String Task_Resolving_generic_items;
 
+    public static String Task_Resolving_generic_items_without_count;
+
     public static String Task_Loading_compare_data;
 
     public static String Task_Cleaning_up;
