@@ -55,6 +55,12 @@ public class CheckNLSMessages {
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\d+\\}");
 
     /**
+     * Doubled quotes or a text in quotes, as <code>NLS.bind()</code> reads
+     * them.
+     */
+    private static final Pattern QUOTED_TEXT = Pattern.compile("''|'[^']*'");
+
+    /**
      * Verifies the NLS messages of the project.
      * 
      * @throws Exception
@@ -106,6 +112,7 @@ public class CheckNLSMessages {
             System.out.println("  Locale (" + locale + "):" + resourcePath);
 
             Properties properties = getPropertyResourceBundle(nlsMessagesObject, resourcePath);
+            checkQuotedPlaceholders(locale, properties);
             if (defaultLocale.equalsIgnoreCase(locale)) {
                 defaultProperties = (Properties)properties.clone();
             } else if (defaultProperties != null) {
@@ -203,6 +210,28 @@ public class CheckNLSMessages {
             }
             assertEquals("ERROR:" + localeInfo + "Placeholders must match the default locale: " + key, getPlaceholders(defaultText),
                 getPlaceholders(properties.getProperty(key)));
+        }
+    }
+
+    /**
+     * Verifies that no placeholder, e.g. <code>{0}</code>, is enclosed in
+     * single quotes, because <code>NLS.bind()</code> does not replace it there.
+     * A quote that is displayed must be doubled: <code>''{0}''</code>.
+     * 
+     * @param locale - locale that is checked
+     * @param properties - messages of the locale
+     */
+    private void checkQuotedPlaceholders(String locale, Properties properties) {
+
+        String localeInfo = " (" + locale + ") ";
+
+        for (String key : properties.stringPropertyNames()) {
+            String text = properties.getProperty(key);
+            Matcher matcher = QUOTED_TEXT.matcher(text);
+            while (matcher.find()) {
+                assertTrue("ERROR:" + localeInfo + "Placeholders must not be enclosed in single quotes, use '' instead: " + key,
+                    getPlaceholders(matcher.group()).isEmpty());
+            }
         }
     }
 
