@@ -75,7 +75,9 @@
 		<replace file="${build.upload.dir}/index.html" token="@HELP_TITLE@" value="${build.help.title}" />
 		
 		<echo>Starting help builder ...</echo>
-		<java classname="biz.isphere.core.helpbuilder.HelpBuilder">
+		<java classname="biz.isphere.core.helpbuilder.HelpBuilder" fork="true" failonerror="true">
+			<!-- XStream needs access to classes of the JRE, e.g. in RDi 9.9 (Java 21). Java 8 ignores the variable. -->
+			<env key="JDK_JAVA_OPTIONS" value="--add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.lang.reflect=ALL-UNNAMED --add-opens=java.base/java.text=ALL-UNNAMED --add-opens=java.desktop/java.awt.font=ALL-UNNAMED"/>
 			<arg value="${help.build.properties.dir}/build.properties"/>
 			<arg value="${help.build.properties.dir}/helpproject.properties"/>
     		<classpath>

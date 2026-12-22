@@ -41,6 +41,9 @@ public class HelpBuilder {
             main.run(args);
         } catch (JobCanceledException e) {
             e.printStackTrace();
+            // The Ant script runs the class in a JVM of its own (fork) and fails,
+            // if the exit code is not 0.
+            System.exit(1);
         }
     }
 
@@ -311,13 +314,13 @@ public class HelpBuilder {
         return null;
     }
 
-    private Toc[] loadTocs(Project[] projects) {
+    private Toc[] loadTocs(Project[] projects) throws JobCanceledException {
 
         List<Toc> tocs = new ArrayList<Toc>();
 
         for (int i = 0; i < projects.length; i++) {
             List<Toc> newTocs = loadFromXml(projects[i]);
-            if (newTocs != null && newTocs.size() > 0) {
+            if (newTocs.size() > 0) {
                 tocs.addAll(newTocs);
                 LogUtil.debug("Created table of content object: " + projects[i]);
             }
@@ -326,7 +329,7 @@ public class HelpBuilder {
         return tocs.toArray(new Toc[tocs.size()]);
     }
 
-    private List<Toc> loadFromXml(Project project) {
+    private List<Toc> loadFromXml(Project project) throws JobCanceledException {
 
         LogUtil.debug("Start loading table of content objects...");
 
@@ -360,8 +363,7 @@ public class HelpBuilder {
             return tocs;
 
         } catch (Exception e) {
-            e.printStackTrace();
-            return null;
+            throw new JobCanceledException("Could not load the table of contents of: " + project, e);
         }
     }
 
