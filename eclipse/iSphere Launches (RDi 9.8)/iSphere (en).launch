@@ -20,14 +20,18 @@
     </listAttribute>
     <booleanAttribute key="org.eclipse.jdt.launching.ATTR_ATTR_USE_ARGFILE" value="false"/>
     <stringAttribute key="org.eclipse.jdt.launching.JRE_CONTAINER" value="org.eclipse.jdt.launching.JRE_CONTAINER/org.eclipse.jdt.internal.debug.ui.launcher.StandardVMType/JavaSE-11"/>
-    <stringAttribute key="org.eclipse.jdt.launching.PROGRAM_ARGUMENTS" value="-os ${target.os} -ws ${target.ws} -arch ${target.arch} -nl en -consoleLog"/>
+    <stringAttribute key="org.eclipse.jdt.launching.PROGRAM_ARGUMENTS" value="-os ${target.os} -ws ${target.ws} -arch ${target.arch} -nl en -consoleLog -pluginCustomization &quot;${workspace_loc:/iSphere Launches (RDi 9.8)/plugin_customization.ini}&quot;"/>
     <stringAttribute key="org.eclipse.jdt.launching.SOURCE_PATH_PROVIDER" value="org.eclipse.pde.ui.workbenchClasspathProvider"/>
-    <stringAttribute key="org.eclipse.jdt.launching.VM_ARGUMENTS" value="-Dorg.eclipse.swt.graphics.Resource.reportNonDisposed=true"/>
+    <stringAttribute key="org.eclipse.jdt.launching.VM_ARGUMENTS" value="-Dorg.eclipse.swt.graphics.Resource.reportNonDisposed=true -Diagentbridge.port=39698 -Diagentbridge.uiTools=true -Diagentbridge.serverName=rdi098test"/>
     <booleanAttribute key="pde.generated.config" value="false"/>
     <stringAttribute key="pde.version" value="3.3"/>
     <stringAttribute key="product" value="com.ibm.rational.developer.ibmi.product.ide"/>
     <setAttribute key="selected_target_bundles">
         <setEntry value="RDi@default:default"/>
+        <setEntry value="biz.rapidfire.core@default:default"/>
+        <setEntry value="biz.rapidfire.help@default:default"/>
+        <setEntry value="biz.rapidfire.rse@default:default"/>
+        <setEntry value="biz.rapidfire.rsebase@default:default"/>
         <setEntry value="com.collabnet.subversion.merge@default:default"/>
         <setEntry value="com.google.gson@default:default"/>
         <setEntry value="com.ibm.cic.licensing.common.core@default:default"/>
@@ -267,6 +271,19 @@
         <setEntry value="db2@default:default"/>
         <setEntry value="de.taskforce.cmoneng.eclipse@default:default"/>
         <setEntry value="de.taskforce.cmoneng@default:default"/>
+        <setEntry value="de.tools400.iagentbridge.core.plugin@default:default"/>
+        <setEntry value="de.tools400.iagentbridge.ui.plugin@default:default"/>
+        <setEntry value="de.tools400.ifsprojects.buildcmd.plugin@default:default"/>
+        <setEntry value="de.tools400.ifsprojects.compile.plugin@default:default"/>
+        <setEntry value="de.tools400.ifsprojects.core.plugin@default:default"/>
+        <setEntry value="de.tools400.ifsprojects.cplcas.plugin@default:default"/>
+        <setEntry value="de.tools400.ifsprojects.strpreprc.plugin@default:default"/>
+        <setEntry value="de.tools400.lpex.irpgformatter.core.plugin@default:default"/>
+        <setEntry value="de.tools400.lpex.menuextension.plugin@default:default"/>
+        <setEntry value="de.tools400.rpgunit.cmone@default:default"/>
+        <setEntry value="de.tools400.rpgunit.core.help@default:default"/>
+        <setEntry value="de.tools400.rpgunit.core@default:default"/>
+        <setEntry value="de.tools400.rpgunit.isphere@default:default"/>
         <setEntry value="jakarta.el@default:default"/>
         <setEntry value="jakarta.servlet-api@default:default"/>
         <setEntry value="jakarta.servlet.jsp@default:default"/>
@@ -865,27 +882,6 @@
         <setEntry value="biz.isphere.tn5250j.core@default:default"/>
         <setEntry value="biz.isphere.tn5250j.help@default:default"/>
         <setEntry value="biz.isphere.tn5250j.rse@default:default"/>
-        <setEntry value="biz.rapidfire.core@default:default"/>
-        <setEntry value="biz.rapidfire.help@default:default"/>
-        <setEntry value="biz.rapidfire.rse@default:default"/>
-        <setEntry value="biz.rapidfire.rsebase@default:default"/>
-        <setEntry value="de.tools400.ifsprojects.buildcmd.junit@default:false"/>
-        <setEntry value="de.tools400.ifsprojects.buildcmd.plugin@default:default"/>
-        <setEntry value="de.tools400.ifsprojects.compile.junit@default:false"/>
-        <setEntry value="de.tools400.ifsprojects.compile.plugin@default:default"/>
-        <setEntry value="de.tools400.ifsprojects.core.plugin@default:default"/>
-        <setEntry value="de.tools400.ifsprojects.cplcas.junit@default:false"/>
-        <setEntry value="de.tools400.ifsprojects.cplcas.plugin@default:default"/>
-        <setEntry value="de.tools400.ifsprojects.junit@default:false"/>
-        <setEntry value="de.tools400.ifsprojects.strpreprc.junit@default:false"/>
-        <setEntry value="de.tools400.ifsprojects.strpreprc.plugin@default:default"/>
-        <setEntry value="de.tools400.lpex.irpgformatter.core.plugin@default:default"/>
-        <setEntry value="de.tools400.lpex.menuextension.plugin@default:default"/>
-        <setEntry value="de.tools400.rpgunit.cmone@default:default"/>
-        <setEntry value="de.tools400.rpgunit.core.help@default:default"/>
-        <setEntry value="de.tools400.rpgunit.core@default:default"/>
-        <setEntry value="de.tools400.rpgunit.isphere@default:default"/>
-        <setEntry value="de.tools400.rpgunit.spooledfileviewer@default:default"/>
         <setEntry value="org.eclipse.albireo.core@default:default"/>
     </setAttribute>
     <booleanAttribute key="show_selected_only" value="false"/>
