@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
 import org.apache.commons.io.FileUtils;
 
 import biz.isphere.core.helpbuilder.model.Project;
+import biz.isphere.core.helpbuilder.utils.HtmlUtil;
 import biz.isphere.core.helpbuilder.utils.LogUtil;
 
 /**
@@ -158,22 +159,11 @@ public class IncludeResolver {
             return start.group();
         }
 
-        String name = start.group(1);
-        Matcher tag = Pattern.compile("<(/?)" + name + "\\b[^>]*?(/?)>", Pattern.CASE_INSENSITIVE).matcher(html);
-        tag.region(start.end(), html.length());
-
-        int level = 1;
-        while (tag.find()) {
-            if (tag.group(1).length() > 0) {
-                level--;
-                if (level == 0) {
-                    return html.substring(start.start(), tag.end());
-                }
-            } else if (tag.group(2).length() == 0) {
-                level++;
-            }
+        int end = HtmlUtil.getEndOfElement(html, start.group(1), start.end());
+        if (end < 0) {
+            return null;
         }
 
-        return null;
+        return html.substring(start.start(), end);
     }
 }

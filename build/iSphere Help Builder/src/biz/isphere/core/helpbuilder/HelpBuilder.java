@@ -105,6 +105,9 @@ public class HelpBuilder {
             LogUtil.debug("Resolving includes of html files: " + outputDirectory);
             new IncludeResolver(projects).resolveIncludes(new File(outputDirectory));
 
+            LogUtil.debug("Resolving enablements of html files: " + outputDirectory);
+            new EnablementResolver(projects).resolveEnablements(new File(outputDirectory));
+
         } catch (IOException e) {
             throw new JobCanceledException(e.getLocalizedMessage(), e);
         }
