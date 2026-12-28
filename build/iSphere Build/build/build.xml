@@ -349,6 +349,42 @@
         </sequential>
     </macrodef>
 
+    <!--
+    * =====================================================================
+    *   Sets the name of the p2 repository in file 'name'.jar of
+    *   directory 'dir' to the name of the project. PDE Tools always
+    *   writes "Update Site", which Eclipse then shows in the list of
+    *   the available software sites.
+    *   Fails, if the name could not be set. Else the update site would
+    *   silently be published as "Update Site".
+    * ===================================================================== -->
+    <macrodef name="setRepositoryName" >
+        <attribute name="dir" />
+        <attribute name="name" />
+        <sequential>
+            <local name="repository.name.isSet" />
+            <if>
+                <available file="@{dir}/@{name}.jar" type="file" />
+                <then>
+                    <echo>Setting repository name of '@{name}.jar' to: ${build.public.project.name}</echo>
+                    <delete dir="${temp.dir.repository}" />
+                    <unzip src="@{dir}/@{name}.jar" dest="${temp.dir.repository}" />
+                    <replaceregexp file="${temp.dir.repository}/@{name}.xml" match="(&lt;repository name=)'[^']*'" replace="\1'${build.public.project.name}'" byline="false" encoding="UTF-8" />
+                    <condition property="repository.name.isSet" >
+                        <resourcecontains resource="${temp.dir.repository}/@{name}.xml" substring="&lt;repository name='${build.public.project.name}'" />
+                    </condition>
+                    <fail unless="repository.name.isSet" message="Repository name could not be set in: @{dir}/@{name}.jar" />
+                    <delete file="@{dir}/@{name}.jar" />
+                    <zip destfile="@{dir}/@{name}.jar" basedir="${temp.dir.repository}" />
+                    <delete dir="${temp.dir.repository}" />
+                </then>
+                <else>
+                    <echo>Repository name not set, file not found: @{dir}/@{name}.jar</echo>
+                </else>
+            </if>
+        </sequential>
+    </macrodef>
+
     <property name="plugin.name" value="${build.public.project.name}" />
     <property name="workspace.home" location="./../../../.." />
 
@@ -413,6 +449,7 @@
     <!-- Set temp directories -->
     <property name="temp.dir" location="${basedir}/temp" />
     <property name="temp.dir.local_updatesite" location="${temp.dir}/local_updatesite" />
+    <property name="temp.dir.repository" location="${temp.dir}/repository" />
 
     <!-- Target IDE -->
     <if>
@@ -1344,6 +1381,9 @@
             <fileset dir="${site.dir}" includes="content.jar" />
             <fileset dir="${site.dir}" includes="*.tag" />
         </copy>
+
+        <setRepositoryName dir="${temp.dir.local_updatesite}" name="artifacts" />
+        <setRepositoryName dir="${temp.dir.local_updatesite}" name="content" />
 
         <if>
             <equals arg1="${build.project.doc.enable}" arg2="true" />
