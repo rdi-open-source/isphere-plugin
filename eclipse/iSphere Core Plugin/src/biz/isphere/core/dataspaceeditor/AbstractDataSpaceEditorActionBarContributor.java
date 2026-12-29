@@ -23,6 +23,7 @@ import biz.isphere.core.dataspaceeditor.delegates.AbstractEditorAction;
 import biz.isphere.core.dataspaceeditor.delegates.CopyAction;
 import biz.isphere.core.dataspaceeditor.delegates.CutAction;
 import biz.isphere.core.dataspaceeditor.delegates.DeleteAction;
+import biz.isphere.core.dataspaceeditor.delegates.ExportAction;
 import biz.isphere.core.dataspaceeditor.delegates.GoToAction;
 import biz.isphere.core.dataspaceeditor.delegates.PasteAction;
 import biz.isphere.core.dataspaceeditor.delegates.RedoAction;
@@ -55,6 +56,17 @@ public abstract class AbstractDataSpaceEditorActionBarContributor extends Editor
         IMenuManager menu = menuManager.findMenuUsingPath(IWorkbenchActionConstants.M_NAVIGATE);
         if (menu != null) {
             menu.appendToGroup("additions", addAction(new GoToAction())); //$NON-NLS-1$
+        }
+
+        // Add menu item:
+        // File -> Export to PC File...
+        IMenuManager fileMenu = menuManager.findMenuUsingPath(IWorkbenchActionConstants.M_FILE);
+        if (fileMenu != null) {
+            if (fileMenu.find(IWorkbenchActionConstants.IMPORT_EXT) != null) {
+                fileMenu.appendToGroup(IWorkbenchActionConstants.IMPORT_EXT, addAction(new ExportAction()));
+            } else {
+                fileMenu.appendToGroup(IWorkbenchActionConstants.MB_ADDITIONS, addAction(new ExportAction()));
+            }
         }
     }
 

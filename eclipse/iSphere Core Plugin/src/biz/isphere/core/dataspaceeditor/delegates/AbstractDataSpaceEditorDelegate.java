@@ -26,7 +26,7 @@ import org.eclipse.ui.part.EditorPart;
 
 import biz.isphere.base.internal.ExceptionHelper;
 import biz.isphere.core.Messages;
-import biz.isphere.core.dataspace.rse.AbstractWrappedDataSpace;
+import biz.isphere.core.dataspace.IDataSpace;
 import biz.isphere.core.dataspaceeditor.AbstractDataSpaceEditor;
 import biz.isphere.core.dataspaceeditor.StatusLine;
 
@@ -67,7 +67,7 @@ public abstract class AbstractDataSpaceEditorDelegate implements IFindReplaceTar
      * 
      * @return data area that is currently edited
      */
-    protected AbstractWrappedDataSpace getWrappedDataSpace() {
+    protected IDataSpace getWrappedDataSpace() {
         return dataAreaEditor.getWrappedDataArea();
     }
 

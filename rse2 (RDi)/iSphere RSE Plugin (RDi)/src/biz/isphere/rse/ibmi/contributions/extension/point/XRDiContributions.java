@@ -22,13 +22,23 @@ import java.util.Properties;
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.ResourcesPlugin;
+import org.eclipse.core.runtime.IAdaptable;
+import org.eclipse.core.runtime.IProgressMonitor;
+import org.eclipse.core.runtime.IStatus;
+import org.eclipse.core.runtime.Status;
+import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.jface.window.Window;
 import org.eclipse.rse.core.RSECorePlugin;
+import org.eclipse.rse.core.events.ISystemRemoteChangeEvents;
+import org.eclipse.rse.core.filters.ISystemFilterPoolReference;
+import org.eclipse.rse.core.filters.ISystemFilterReference;
 import org.eclipse.rse.core.model.IHost;
 import org.eclipse.rse.core.model.ISystemRegistry;
 import org.eclipse.rse.core.subsystems.ISubSystem;
 import org.eclipse.rse.services.clientserver.messages.SystemMessageException;
 import org.eclipse.rse.ui.SystemPreferencesManager;
+import org.eclipse.rse.ui.view.ISystemRemoteElementAdapter;
+import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
 
 import com.ibm.as400.access.AS400;
@@ -771,6 +781,78 @@ public class XRDiContributions implements IIBMiHostContributions {
             return null;
         }
         return dialog.getQualifiedConnectionName();
+    }
+
+    /**
+     * Marks the filters, that list the new object, as stale. Otherwise the
+     * Remote Systems view refreshes them from their cached contents and does
+     * not show the new object until the user presses F5.
+     */
+    private void markMatchingFiltersStale(Object remoteObject, ISubSystem subSystem) {
+
+        if (!(remoteObject instanceof IAdaptable)) {
+            return;
+        }
+
+        ISystemRemoteElementAdapter adapter = ((IAdaptable)remoteObject).getAdapter(ISystemRemoteElementAdapter.class);
+        if (adapter == null) {
+            return;
+        }
+
+        String absoluteName = adapter.getAbsoluteName(remoteObject);
+        if (absoluteName == null) {
+            return;
+        }
+
+        for (ISystemFilterPoolReference filterPoolReference : subSystem.getFilterPoolReferenceManager().getSystemFilterPoolReferences()) {
+            for (ISystemFilterReference filterReference : filterPoolReference.getSystemFilterReferences(subSystem)) {
+                if (subSystem.doesFilterMatch(filterReference.getReferencedFilter(), absoluteName)) {
+                    filterReference.markStale(true);
+                }
+            }
+        }
+    }
+
+    /**
+     * Tells the Remote Systems view, that an object was created. The object and
+     * its library are retrieved in a job; the event is fired in the UI thread.
+     */
+    public void objectCreated(final String qualifiedConnectionName, final String library, final String name, final String objectType) {
+
+        Job job = new Job("Refresh Remote Systems view") { //$NON-NLS-1$
+            @Override
+            protected IStatus run(IProgressMonitor monitor) {
+                try {
+
+                    IBMiConnection connection = ConnectionManager.getIBMiConnection(qualifiedConnectionName);
+                    if (connection == null) {
+                        return Status.OK_STATUS;
+                    }
+
+                    final ISubSystem subSystem = connection.getQSYSObjectSubSystem();
+                    final Object remoteObject = connection.getObject(library, name, objectType, monitor);
+                    final Object parent = connection.getLibrary(library, monitor);
+                    if (remoteObject == null) {
+                        return Status.OK_STATUS;
+                    }
+
+                    Display.getDefault().asyncExec(new Runnable() {
+                        public void run() {
+                            markMatchingFiltersStale(remoteObject, subSystem);
+                            ISystemRegistry registry = RSECorePlugin.getTheSystemRegistry();
+                            registry.fireRemoteResourceChangeEvent(ISystemRemoteChangeEvents.SYSTEM_REMOTE_RESOURCE_CREATED, remoteObject, parent,
+                                subSystem, null);
+                        }
+                    });
+
+                } catch (Exception e) {
+                    ISpherePlugin.logError("*** Could not refresh the Remote Systems view after creating " + library + "/" + name + " ***", e); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+                }
+                return Status.OK_STATUS;
+            }
+        };
+        job.setSystem(true);
+        job.schedule();
     }
 
     private String produceQualifiedConnectionName(AbstractISeriesProject iSeriesProject) {

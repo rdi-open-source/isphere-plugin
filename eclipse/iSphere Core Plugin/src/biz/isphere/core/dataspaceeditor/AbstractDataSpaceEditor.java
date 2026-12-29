@@ -8,6 +8,9 @@
 
 package biz.isphere.core.dataspaceeditor;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.eclipse.core.commands.AbstractHandler;
 import org.eclipse.core.commands.ExecutionEvent;
 import org.eclipse.core.commands.ExecutionException;
@@ -32,6 +35,8 @@ import org.eclipse.ui.handlers.IHandlerService;
 import org.eclipse.ui.part.EditorPart;
 
 import biz.isphere.core.Messages;
+import biz.isphere.core.dataspace.IDataSpace;
+import biz.isphere.core.dataspace.file.DataSpaceExportHandler;
 import biz.isphere.core.dataspace.rse.AbstractWrappedDataSpace;
 import biz.isphere.core.dataspace.rse.SelectDataSpaceEditor;
 import biz.isphere.core.dataspaceeditor.delegates.AbstractDataSpaceEditorDelegate;
@@ -56,7 +61,7 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
     public static final int SPACER_WIDTH_HINT = 10;
 
     private boolean isDirty;
-    private AbstractWrappedDataSpace wrappedDataArea;
+    private IDataSpace wrappedDataArea;
     private AbstractDataSpaceEditorDelegate editorDelegate;
     private DataSpaceEditorRepository repository;
     private ObjectLockManager objectLockManager;
@@ -97,7 +102,7 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
         String type = "";
         String length = "0"; //$NON-NLS-1$
         String text = "";
-        if ((mode.equals(IEditor.EDIT) && objectLock != null) || mode.equals(IEditor.DISPLAY)) {
+        if (isDataSpaceLoaded()) {
             type = getWrappedDataArea().getDataType();
             length = getWrappedDataArea().getLengthAsText();
             text = getWrappedDataArea().getText();
@@ -108,21 +113,52 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
         createHeadline(header, Messages.Text_colon, text);
 
         editorDelegate = createEditorDelegate();
-        if ((mode.equals(IEditor.EDIT) && objectLock != null) || mode.equals(IEditor.DISPLAY)) {
+        if (isDataSpaceLoaded()) {
             editorDelegate.createPartControl(editorParent);
         }
 
         registerDelegateActions();
 
-        if (mode.equals(IEditor.EDIT)) {
-            if (objectLock == null) {
-                editorDelegate.setEnabled(false);
-                editorDelegate.setStatusMessage(getObjectLockMessage(null));
-            }
-        } else if (mode.equals(IEditor.DISPLAY)) {
+        if (!isContentEditable()) {
             editorDelegate.setEnabled(false);
+            String message = getNotEditableMessage();
+            if (message != null) {
+                editorDelegate.setStatusMessage(message);
+            }
         }
 
+    }
+
+    /**
+     * Returns whether the editor has loaded the content of the data space.
+     *
+     * @return <code>true</code>, if the content is loaded
+     */
+    protected boolean isDataSpaceLoaded() {
+        return wrappedDataArea != null;
+    }
+
+    /**
+     * Returns whether the content can be changed. The editor of an object of
+     * the IBM i can change it in mode EDIT, when it could lock the object.
+     *
+     * @return <code>true</code>, if the content can be changed
+     */
+    protected boolean isContentEditable() {
+        return IEditor.EDIT.equals(mode) && objectLock != null;
+    }
+
+    /**
+     * Returns the message, that tells the user, why the content cannot be
+     * changed, or <code>null</code>.
+     *
+     * @return message or <code>null</code>
+     */
+    protected String getNotEditableMessage() {
+        if (IEditor.EDIT.equals(mode) && objectLock == null) {
+            return getObjectLockMessage(null);
+        }
+        return null;
     }
 
     private void createHeadline(Composite aHeader, String aLabel, String aValue) {
@@ -159,11 +195,42 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
         // not supported
     }
 
+    /**
+     * Lets the delegate write the values of its fields into the content of the
+     * editor. For an editor of a PC file, the content is in memory, so that
+     * nothing is saved anywhere else. The delegate resets the dirty flag of the
+     * editor.
+     *
+     * @param monitor - progress monitor, canceled by the delegate on errors
+     * @return <code>true</code>, if the values were taken
+     */
+    protected boolean applyFieldsToDataSpace(IProgressMonitor monitor) {
+        editorDelegate.doSave(monitor);
+        return !monitor.isCanceled();
+    }
+
     @Override
     public void init(IEditorSite aSite, IEditorInput anInput) throws PartInitException {
         setSite(aSite);
         setInput(anInput);
         setPartName(anInput.getName());
+
+        wrappedDataArea = initDataSpace(anInput);
+
+        repository = DataSpaceEditorRepository.getInstance();
+    }
+
+    /**
+     * Loads the content of the editor. The editors of objects of the IBM i lock
+     * the object in mode EDIT and return <code>null</code>, if the object
+     * cannot be locked.
+     *
+     * @param anInput - the editor input
+     * @return the content or <code>null</code>
+     * @throws PartInitException
+     */
+    protected IDataSpace initDataSpace(IEditorInput anInput) throws PartInitException {
+
         setTitleImage(((AbstractObjectEditorInput)anInput).getTitleImage());
 
         AbstractObjectEditorInput input = (AbstractObjectEditorInput)anInput;
@@ -180,19 +247,28 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
             }
 
             if ((mode.equals(IEditor.EDIT) && objectLock != null) || mode.equals(IEditor.DISPLAY)) {
-                wrappedDataArea = createDataSpaceWrapper(input.getRemoteObject());
+                return createDataSpaceWrapper(input.getRemoteObject());
             } else {
-                wrappedDataArea = null;
+                return null;
             }
 
         } catch (Exception e) {
             throw new PartInitException(e.getMessage(), e);
         }
-
-        repository = DataSpaceEditorRepository.getInstance();
     }
 
-    protected abstract AbstractWrappedDataSpace createDataSpaceWrapper(RemoteObject remoteObject) throws Exception;
+    /**
+     * Creates the content of an object of the IBM i. Editors, that do not work
+     * on objects of the IBM i, override {@link #initDataSpace(IEditorInput)}
+     * instead.
+     *
+     * @param remoteObject - object of the IBM i
+     * @return content of the object
+     * @throws Exception
+     */
+    protected AbstractWrappedDataSpace createDataSpaceWrapper(RemoteObject remoteObject) throws Exception {
+        throw new UnsupportedOperationException();
+    }
 
     @Override
     public boolean isDirty() {
@@ -209,7 +285,7 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
         editorDelegate.setInitialFocus();
     }
 
-    public AbstractWrappedDataSpace getWrappedDataArea() {
+    public IDataSpace getWrappedDataArea() {
         return wrappedDataArea;
     }
 
@@ -246,7 +322,10 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
         }
 
         DEditor selectedEditor = null;
-        DEditor[] dEditors = repository.getDataSpaceEditorsForObject(getWrappedDataArea().getRemoteObject());
+        DEditor[] dEditors = null;
+        if (getWrappedDataArea().getRemoteObject() != null) {
+            dEditors = repository.getDataSpaceEditorsForObject(getWrappedDataArea().getRemoteObject());
+        }
         if (dEditors != null) {
             if (dEditors.length >= 1) {
                 SelectDataSpaceEditor dialogSelector = new SelectDataSpaceEditor(getSite().getShell(), dEditors);
@@ -284,7 +363,7 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
 
         final Action findReplaceAction = editorDelegate.getFindReplaceAction(this);
         if (findReplaceAction != null) {
-            IHandlerService handlerService = (IHandlerService)getEditorSite().getService(IHandlerService.class);
+            IHandlerService handlerService = getEditorSite().getService(IHandlerService.class);
             IHandler handler = new AbstractHandler() {
                 public Object execute(ExecutionEvent event) throws ExecutionException {
                     findReplaceAction.run();
@@ -307,6 +386,36 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
 
     public void doGoTo() {
         editorDelegate.doGoTo();
+    }
+
+    /**
+     * Returns whether the content can be exported to a PC file.
+     *
+     * @return <code>true</code>, if the content is loaded
+     */
+    public boolean canExport() {
+        return isDataSpaceLoaded();
+    }
+
+    /**
+     * Exports the object of the editor to a PC file: the content stored on the
+     * IBM i, not the unsaved changes of the editor.
+     */
+    public void doExport() {
+
+        if (!canExport()) {
+            return;
+        }
+
+        if (isDirty() && !MessageDialog.openConfirm(getSite().getShell(), Messages.DataSpaceFile_Export_to_PC_File,
+            Messages.DataSpaceFile_Editor_has_unsaved_changes)) {
+            return;
+        }
+
+        AbstractObjectEditorInput input = (AbstractObjectEditorInput)getEditorInput();
+        List<RemoteObject> objects = new ArrayList<RemoteObject>();
+        objects.add(input.getRemoteObject());
+        DataSpaceExportHandler.exportObjects(getSite().getShell(), input.getConnection(), objects);
     }
 
     public boolean canGoTo() {

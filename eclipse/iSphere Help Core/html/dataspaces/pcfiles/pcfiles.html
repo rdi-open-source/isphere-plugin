@@ -1,0 +1,184 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN">
+
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+<link rel="stylesheet" type="text/css" href="../../stylesheet.css">
+<title>Data Spaces and PC Files</title>
+</head>
+
+<body>
+	<h1>Data Spaces and PC Files</h1>
+	iSphere saves user spaces (*USRSPC) and data areas (*DTAARA) to PC files
+	and opens such files in a local tab of the Data Space Editor, e.g. for
+	test data, backups, comparisons, moving data between systems or bug
+	reports.
+	<p>
+	A data space is stored in two files with the same name in the same folder:
+	<ul>
+		<li><code>&lt;NAME&gt;.bin</code> holds the bytes of the object.</li>
+		<li><code>&lt;NAME&gt;.properties</code> holds the CCSID of the text
+			fields and information about the object.</li>
+	</ul>
+
+	<h2>To export user spaces and data areas:</h2>
+	<ul>
+		<li>Select one or more user spaces and data areas in the RSE tree.</li>
+		<li>In the context menu (right click) select "iSphere Export to PC
+			File".</li>
+		<li>Enter the file (one object) or the folder (several objects) and
+			the CCSID of the text fields.</li>
+	</ul>
+	<p>
+	You can also export the object of an open <a
+		href="../../userspaceeditor/userspaceeditor.html">User Space Editor</a>
+	or <a href="../../dataareaeditor/dataareaeditor.html">Data Area Editor</a>
+	with "File &gt; Export to PC File". The export saves the content stored on
+	the IBM i, not the unsaved changes of the editor.
+	<p>
+	iSphere knows only the CCSID of its own connection, which it proposes.
+	If a job with another CCSID wrote the content, enter the CCSID of that job.
+	The bytes do not change; the CCSID is only stored in the properties file.
+	<p>
+	The export reads the object without a lock. If another job changes the
+	object at the same time, the file may contain a mix of old and new data.
+	An object, that another job has locked, cannot be exported.
+
+	<h2>To open a PC file in a local tab:</h2>
+	<ul>
+		<li>Select a user space, a data area or a library in the RSE tree and
+			select "iSphere Open PC File" in the context menu, or</li>
+		<li>select "iSphere &gt; Open PC File" in the menu of the Remote
+			Systems view. This works without a connection to the IBM i.</li>
+		<li>Select the <code>.bin</code> file.</li>
+	</ul>
+	<p>
+	The file opens in a tab of the Data Space Editor, named after the file.
+	The content can be changed without a connection to the IBM i. When the
+	properties file does not tell the type of the content, e.g. for a file of
+	iRPGUnit, iSphere asks for it. A user space is selected by default.
+	<p>
+	The CCSID of the text fields comes from the file. When the file names the
+	object, it was exported from, the layouts of the <a
+		href="../designer/dataspaceeditordesigner.html">Data Space Editor
+		Designer</a> of that object are offered, as for the object itself.
+	<p>
+	The tab reads the file, when it is opened. It does not show later changes
+	of the file on the disk.
+
+	<h2>To save the content of the tab:</h2>
+	<ul>
+		<li><b>File &gt; Save</b> (Ctrl+S) writes the content back to the PC
+			file. All keys of the properties file are kept; iSphere only sets
+			the CCSID and its own keys. When the file was changed outside of
+			the editor, iSphere asks before it overwrites it. A read-only file
+			is not changed.</li>
+		<li><b>File &gt; Save As</b> writes the content to an object of the
+			IBM i: enter the connection, the library and the object. The PC
+			file is not changed and the tab stays the tab of the PC file.
+			"Save As" is also available, when the content was not changed.</li>
+		<li><b>File &gt; Export to PC File</b> writes the content, with the
+			unsaved changes, to another PC file.</li>
+	</ul>
+	<p>
+	When you save to an existing object, iSphere asks for confirmation. The
+	type of the object must match the content:
+	<ul>
+		<li>A user space gets the length of the content. The IBM i rounds the
+			length of a user space up to a multiple of 4096 bytes; the rest is
+			filled with the initial value of the user space.</li>
+		<li>A data area must have the same length and decimal positions as
+			the content. Otherwise delete the data area and save the content as
+			a new object.</li>
+	</ul>
+	<p>
+	When the object does not exist, iSphere creates it with the authority
+	*LIBCRTAUT and with the values for a new object of the dialog: text and,
+	for a user space, extended attribute, initial value and automatic
+	extension.
+	<p>
+	The bytes are saved unchanged, without conversion. The object is locked
+	while it is written. An object, that is open in an editor in mode Edit,
+	cannot be replaced; close the editor first.
+	<p>
+	<table>
+		<tr>
+			<td class="notice">Note: The editor of character data areas
+				converts the text fields with the CCSID of the file. Changes of
+				data, that contain hexadecimal zeros or other control characters,
+				may change other bytes, too. Edit such data with a layout of the
+				Data Space Editor Designer. Content, that was not changed, is
+				always saved and exported unchanged.</td>
+		</tr>
+	</table>
+
+	<h2>Format of the files</h2>
+	The format is shared with iRPGUnit, which loads such files as test data.
+	<p>
+	<table border="1" cellpadding="3" cellspacing="0">
+		<tr>
+			<th align="left">Key</th>
+			<th align="left">Value</th>
+		</tr>
+		<tr>
+			<td><code>ccsid</code></td>
+			<td>CCSID of the text fields. Required.</td>
+		</tr>
+		<tr>
+			<td><code>object.name</code>, <code>object.library</code></td>
+			<td>Name and library of the exported object.</td>
+		</tr>
+		<tr>
+			<td><code>object.type</code></td>
+			<td><code>*USRSPC</code> or <code>*DTAARA</code>.</td>
+		</tr>
+		<tr>
+			<td><code>object.text</code></td>
+			<td>Text of the object.</td>
+		</tr>
+		<tr>
+			<td><code>object.length</code></td>
+			<td>Length: number of bytes, number of digits of a decimal data
+				area.</td>
+		</tr>
+		<tr>
+			<td><code>object.extendedAttribute</code></td>
+			<td>Extended attribute of a user space.</td>
+		</tr>
+		<tr>
+			<td><code>userSpace.autoExtend</code>,
+				<code>userSpace.initialValue</code></td>
+			<td>Automatic extension (<code>true</code>/<code>false</code>) and
+				initial value (two hexadecimal digits) of a user space.</td>
+		</tr>
+		<tr>
+			<td><code>dataArea.type</code></td>
+			<td><code>*CHAR</code>, <code>*DEC</code> or <code>*LGL</code>.</td>
+		</tr>
+		<tr>
+			<td><code>dataArea.decimalPositions</code></td>
+			<td>Decimal positions of a decimal data area.</td>
+		</tr>
+		<tr>
+			<td><code>dataArea.value</code></td>
+			<td>Value of a decimal or logical data area, readable.</td>
+		</tr>
+		<tr>
+			<td><code>export.date</code>, <code>export.by</code></td>
+			<td>Time of the export and version of iSphere.</td>
+		</tr>
+	</table>
+	<p>
+	The bytes of a user space and of a character data area are stored as they
+	are on the IBM i. A decimal data area is stored packed, a logical data area
+	as one byte x'F0' (false) or x'F1' (true). Other keys, e.g. the keys of
+	iRPGUnit, are kept, when iSphere saves the file back.
+	<p>
+	Limits of the IBM i: a user space has at most 16,776,704 bytes, a character
+	data area at most 2000 bytes, a decimal data area at most 24 digits with at
+	most 9 decimal positions.
+	<p>
+		<iframe src="../../copyright.html" width="100%" frameborder="0"
+			marginheight="0" marginwidth="0"></iframe>
+</body>
+</html>

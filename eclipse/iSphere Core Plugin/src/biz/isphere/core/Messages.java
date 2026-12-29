@@ -2005,6 +2005,74 @@ public class Messages extends NLS {
 
     public static String Data_Space_Hex_Editor_search_and_replace_information;
 
+    // Data space PC files (begin)
+    public static String DataSpaceFile_Open_PC_File;
+    public static String DataSpaceFile_Export_to_PC_File;
+    public static String DataSpaceFile_Export_to_PC_File_menu;
+    public static String DataSpaceFile_Save_to_IBM_i;
+    public static String DataSpaceFile_Type_of_the_content;
+    public static String DataSpaceFile_No_properties_file_A;
+    public static String DataSpaceFile_Type_unknown_A;
+    public static String DataSpaceFile_User_space;
+    public static String DataSpaceFile_Character_data_area;
+    public static String DataSpaceFile_Decimal_data_area;
+    public static String DataSpaceFile_Logical_data_area;
+    public static String DataSpaceFile_Digits_colon;
+    public static String DataSpaceFile_Decimal_positions_colon;
+    public static String DataSpaceFile_CCSID_of_the_text_fields_colon;
+    public static String DataSpaceFile_Invalid_CCSID_A;
+    public static String DataSpaceFile_Invalid_decimal_length;
+    public static String DataSpaceFile_Content_does_not_match_A_B;
+    public static String DataSpaceFile_Failed_to_read_file_A_B;
+    public static String DataSpaceFile_Error_empty;
+    public static String DataSpaceFile_Error_type_unknown;
+    public static String DataSpaceFile_Error_too_long_A_B;
+    public static String DataSpaceFile_Error_wrong_length_A_B;
+    public static String DataSpaceFile_Error_invalid_decimal_length_A_B;
+    public static String DataSpaceFile_Error_invalid_packed_value;
+    public static String DataSpaceFile_Error_invalid_logical_value;
+    public static String DataSpaceFile_Text_does_not_fit_A_B;
+    public static String DataSpaceFile_File_A_is_read_only;
+    public static String DataSpaceFile_File_A_not_replaced_B;
+    public static String DataSpaceFile_File_A_changed_on_disk;
+    public static String DataSpaceFile_Failed_to_save_file_A_B;
+    public static String DataSpaceFile_Values_for_a_new_object;
+    public static String DataSpaceFile_Extended_attribute_colon;
+    public static String DataSpaceFile_Auto_extend;
+    public static String DataSpaceFile_Initial_value_colon;
+    public static String DataSpaceFile_Invalid_initial_value;
+    public static String DataSpaceFile_Invalid_name_A;
+    public static String DataSpaceFile_Select_a_connection;
+    public static String DataSpaceFile_Querying_A;
+    public static String DataSpaceFile_Saving_to_A;
+    public static String DataSpaceFile_Replace_A_B_C_with_D_E;
+    public static String DataSpaceFile_User_space_length_rounded;
+    public static String DataSpaceFile_CCSID_differs_A_B;
+    public static String DataSpaceFile_Saved_to_A;
+    public static String DataSpaceFile_PC_file_not_saved;
+    public static String DataSpaceFile_Close_editor_of_A_first;
+    public static String DataSpaceFile_Editor_of_A_shows_old_content;
+    public static String DataSpaceFile_Unsupported_data_area_type_A;
+    public static String DataSpaceFile_Object_type_mismatch_A_B;
+    public static String DataSpaceFile_Data_area_type_mismatch_A_B;
+    public static String DataSpaceFile_Length_mismatch_A_B;
+    public static String DataSpaceFile_Target_changed_A;
+    public static String DataSpaceFile_Last_byte_not_writable_A;
+    public static String DataSpaceFile_File_colon;
+    public static String DataSpaceFile_Folder_colon;
+    public static String DataSpaceFile_Browse;
+    public static String DataSpaceFile_CCSID_hint_A;
+    public static String DataSpaceFile_CCSID_hint_file;
+    public static String DataSpaceFile_Editor_has_unsaved_changes;
+    public static String DataSpaceFile_Exporting_A;
+    public static String DataSpaceFile_Files_exist_A;
+    public static String DataSpaceFile_Exported_A;
+    public static String DataSpaceFile_Export_errors_A;
+    public static String DataSpaceFile_Select_objects_of_one_connection;
+    public static String DataSpaceFile_Cannot_export_to_open_file;
+    public static String DataSpaceFile_Error_A_B;
+    // Data space PC files (end)
+
     static {
         // initialize resource bundle
         NLS.initializeMessages(BUNDLE_NAME, Messages.class);

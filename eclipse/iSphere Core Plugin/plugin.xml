@@ -62,6 +62,12 @@
             id="biz.isphere.core.userspaceeditor.UserSpaceEditor"/>
       <editor
             name=""
+            icon="icons/user_space.gif"
+            class="biz.isphere.core.dataspacefileeditor.DataSpaceFileEditor"
+            contributorClass="biz.isphere.core.dataspacefileeditor.DataSpaceFileEditorActionBarContributor"
+            id="biz.isphere.core.dataspacefileeditor.DataSpaceFileEditor"/>
+      <editor
+            name=""
             icon="icons/compare_message_files.png"
             class="biz.isphere.core.messagefilecompare.rse.MessageFileCompareEditor"
             contributorClass="biz.isphere.core.messagefilecompare.rse.MessageFileCompareEditorActionBarContributor"

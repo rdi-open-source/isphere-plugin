@@ -14,7 +14,7 @@ import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Label;
 
-import biz.isphere.core.dataspace.rse.AbstractWrappedDataSpace;
+import biz.isphere.core.dataspace.IDataSpace;
 import biz.isphere.core.dataspaceeditor.AbstractDataSpaceEditor;
 import biz.isphere.core.dataspaceeditor.StatusLine;
 
@@ -40,7 +40,7 @@ public class UnsupportedDataAreaEditorDelegate extends AbstractDataSpaceEditorDe
         Label info1 = new Label(editorArea, SWT.NONE);
         info1.setText("Unsupported data area type. Please contact the developer.");
 
-        AbstractWrappedDataSpace dataArea = getWrappedDataSpace();
+        IDataSpace dataArea = getWrappedDataSpace();
 
         Label info2 = new Label(editorArea, SWT.NONE);
         info2.setText(dataArea.toString());

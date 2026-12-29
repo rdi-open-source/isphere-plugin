@@ -341,4 +341,15 @@ public interface IIBMiHostContributions {
      *         user cancels the dialog
      */
     public String selectConnection(Shell shell);
+
+    /**
+     * Tells the Remote Systems view, that an object was created, so that it
+     * shows the new object.
+     *
+     * @param qualifiedConnectionName - connection of the object
+     * @param library - library of the object
+     * @param name - name of the object
+     * @param objectType - type of the object, e.g. <code>*USRSPC</code>
+     */
+    public void objectCreated(String qualifiedConnectionName, String library, String name, String objectType);
 }

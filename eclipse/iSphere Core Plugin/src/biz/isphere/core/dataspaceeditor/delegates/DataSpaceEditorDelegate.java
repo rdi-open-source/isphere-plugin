@@ -25,7 +25,7 @@ import org.eclipse.swt.widgets.Shell;
 import biz.isphere.base.internal.ExceptionHelper;
 import biz.isphere.core.ISpherePlugin;
 import biz.isphere.core.Messages;
-import biz.isphere.core.dataspace.rse.AbstractWrappedDataSpace;
+import biz.isphere.core.dataspace.IDataSpace;
 import biz.isphere.core.dataspaceeditor.AbstractDataSpaceEditor;
 import biz.isphere.core.dataspaceeditor.StatusLine;
 import biz.isphere.core.dataspaceeditordesigner.listener.DataModifiedEvent;
@@ -94,7 +94,7 @@ public class DataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate imp
 
             // Set screen value
             try {
-                AbstractWrappedDataSpace dataSpace = getWrappedDataSpace();
+                IDataSpace dataSpace = getWrappedDataSpace();
                 byte[] bytes = getWrappedDataSpace().getBytes();
                 dataSpaceValue = DDataSpaceValue.getCharacterInstance(dataSpace.getRemoteObject(), dataSpace.getCCSIDEncoding(), bytes);
                 for (Control control : controls) {

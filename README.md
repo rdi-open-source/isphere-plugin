@@ -18,6 +18,7 @@ Please refer to the [iSphere Version History](<https://rdi-open-source.github.io
 * Binding Directory Editor for editing binding directory entries within a binding directory.
 * Data Area Editor
 * User Space Editor
+* Export of data areas and user spaces to PC files, editing PC files in a local tab and saving them to the IBM i
 * Compare/Merge Editor for comparing/merging source physical file members.
 * Compare/Merge Editor for comparing/merging stream files.
 * Message File Compare Editor for comparing message files.

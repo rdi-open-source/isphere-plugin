@@ -339,6 +339,53 @@
       	
       	<!--
       	  ==========================================
+      	    Data Space PC File Contributions
+      	  ==========================================
+      	-->
+      	
+      	<objectContribution
+            objectClass="com.ibm.etools.iseries.subsystems.qsys.objects.QSYSRemoteObject"
+            id="biz.isphere.core.menu.dataspace.export">
+            
+            <enablement>
+            	<or>
+            		<test property="biz.isphere.adapter.propertytester.hostobjectbrief.type" value="*USRSPC"/>
+            		<test property="biz.isphere.adapter.propertytester.hostobjectbrief.type" value="*DTAARA"/>
+            	</or>
+         	</enablement>
+            
+	         <action
+                class="biz.isphere.rse.actions.ExportDataSpaceAction"
+                enablesFor="+"
+                id="biz.isphere.rse.actions.ExportDataSpaceAction"
+                label="%iSphere_Export_to_PC_File"
+                menubarPath="additions">
+	         </action>
+      	</objectContribution>
+      	
+      	<objectContribution
+            objectClass="com.ibm.etools.iseries.subsystems.qsys.objects.QSYSRemoteObject"
+            id="biz.isphere.core.menu.dataspace.open">
+            
+            <enablement>
+            	<or>
+            		<test property="biz.isphere.adapter.propertytester.hostobjectbrief.type" value="*USRSPC"/>
+            		<test property="biz.isphere.adapter.propertytester.hostobjectbrief.type" value="*DTAARA"/>
+            		<test property="biz.isphere.adapter.propertytester.hostobjectbrief.type" value="*LIB"/>
+            	</or>
+         	</enablement>
+            
+	         <action
+                class="biz.isphere.rse.actions.OpenDataSpaceFileAction"
+                enablesFor="1"
+                id="biz.isphere.rse.actions.OpenDataSpaceFileAction"
+                label="%iSphere_Open_PC_File"
+                menubarPath="additions">
+	         </action>
+      	</objectContribution>
+      	
+      	<!--
+      	  ==========================================
       	    Source Member Compare Contributions
       	  ==========================================
       	-->
@@ -1197,6 +1244,14 @@
             icon="icons/iSphere_RSE_Filter_Management.gif" 
             tooltip="%iSphere_RSE_Filter_Management" 
             class="biz.isphere.rse.actions.RSEFilterManagementAction"> 
+         </action> 
+         <action
+            id="biz.isphere.rse.actions.OpenDataSpaceFileViewAction" 
+            label="%iSphere_Open_PC_File_View" 
+            menubarPath="biz.isphere.rse.menu/group1" 
+            style="push"
+            tooltip="%iSphere_Open_PC_File_View" 
+            class="biz.isphere.rse.actions.OpenDataSpaceFileViewAction"> 
          </action> 
      </viewContribution> 
    </extension>    

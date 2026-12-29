@@ -635,6 +635,25 @@ public class IBMiHostContributionsHandler {
     }
 
     /**
+     * Tells the Remote Systems view, that an object was created, so that it
+     * shows the new object. Does nothing, when no contribution is registered.
+     *
+     * @param qualifiedConnectionName - connection of the object
+     * @param library - library of the object
+     * @param name - name of the object
+     * @param objectType - type of the object, e.g. <code>*USRSPC</code>
+     */
+    public static void objectCreated(String qualifiedConnectionName, String library, String name, String objectType) {
+
+        IIBMiHostContributions factory = getContributionsFactory();
+        if (factory == null) {
+            return;
+        }
+
+        factory.objectCreated(qualifiedConnectionName, library, name, objectType);
+    }
+
+    /**
      * Returns the RDi contributions if there is a registered extension for
      * that.
      *
