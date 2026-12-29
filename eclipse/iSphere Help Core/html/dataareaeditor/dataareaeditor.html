@@ -60,6 +60,15 @@
 		position and if the editor is in "Insert" or "Overwrite" mode. Toggle
 		with the &quot;Insert&quot; key.
 	<p>
+		A *CHAR data area, whose content contains hexadecimal zeros or line
+		breaks (NUL, LF or CR in the CCSID of the data area), opens in the hex
+		editor, because a text field cannot keep these characters. The status
+		bar says so. The hex editor shows and saves all bytes unchanged. It
+		overwrites only: the &quot;Insert&quot; key does not toggle, and the
+		length of the data area stays the same. The hex editor and its search
+		are described at the <a href="../userspaceeditor/userspaceeditor.html"><i>User
+				Space Editor</i></a>.
+	<p>
 	<h3>Search and Replace</h3>
 	<p>
 		The editor utilizes the Eclipse <i>Search & Replace</i> action. <i>Search
@@ -74,6 +83,11 @@
 		<li>Flickering when changing the content of a data area.<br>
 			That issue is related to how the SWT Text widget works and there is
 			currently no fix.
+		</li>
+		<li>Character fields of a layout of the <a
+			href="../dataspaces/designer/dataspaceeditordesigner.html"><i>Data
+					Space Editor Designer</i></a> do not keep hexadecimal zeros
+			and line breaks (NUL, LF and CR).
 		</li>
 
 	</ul>

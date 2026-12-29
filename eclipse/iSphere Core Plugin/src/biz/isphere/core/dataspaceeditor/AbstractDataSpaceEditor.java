@@ -311,7 +311,9 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
      * Creates the editor delegate depending on the type of the data area.
      * <p>
      * If the data area is of an unsupported type, a special
-     * {@link UnsupportedDataAreaEditorDelegate} is returned.
+     * {@link UnsupportedDataAreaEditorDelegate} is returned. A character data
+     * area, whose text a text field cannot keep, is shown in the hex editor
+     * (see {@link CharacterDataAreaText}).
      * 
      * @return editor delegate
      */
@@ -342,6 +344,11 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
         if (ISeries.USRSPC.equals(getWrappedDataArea().getObjectType())) {
             return new HexDataSpaceEditorDelegate(this);
         } else if (AbstractWrappedDataSpace.CHARACTER.equals(getWrappedDataArea().getDataType())) {
+            if (CharacterDataAreaText.needsHexEditor(getWrappedDataArea().getStringValue())) {
+                HexDataSpaceEditorDelegate hexEditorDelegate = new HexDataSpaceEditorDelegate(this);
+                hexEditorDelegate.setHintMessage(Messages.DataSpaceEditor_Content_shown_in_hex_editor);
+                return hexEditorDelegate;
+            }
             return new CharacterDataAreaEditorDelegate(this);
         } else if (AbstractWrappedDataSpace.DECIMAL.equals(getWrappedDataArea().getDataType())) {
             return new DecimalDataAreaEditorDelegate(this);

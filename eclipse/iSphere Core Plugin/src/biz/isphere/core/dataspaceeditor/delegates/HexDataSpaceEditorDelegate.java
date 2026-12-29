@@ -11,10 +11,10 @@ package biz.isphere.core.dataspaceeditor.delegates;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
+import java.util.Map.Entry;
 import java.util.Properties;
 import java.util.ResourceBundle;
 import java.util.Set;
-import java.util.Map.Entry;
 
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.jface.action.Action;
@@ -60,10 +60,10 @@ import biz.isphere.core.swt.widgets.hexeditor.internal.BinaryContent;
 import biz.isphere.core.swt.widgets.hexeditor.internal.BinaryContentFinder;
 
 /**
- * Editor delegate that edits a data space.
- * <p>
- * The delegate implements all the specific stuff that is needed to edit a data
- * area of type *LGL.
+ * Editor delegate that edits the bytes of a data space in a hex editor: user
+ * spaces and character data areas, whose text a text field cannot keep (see
+ * {@link biz.isphere.core.dataspaceeditor.CharacterDataAreaText}). The editor
+ * overwrites only, so that the length of the data space stays the same.
  */
 public class HexDataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate {
 
@@ -72,6 +72,7 @@ public class HexDataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate 
     private Action findReplaceAction;
 
     private String statusMessage;
+    private String hintMessage;
 
     public HexDataSpaceEditorDelegate(AbstractDataSpaceEditor aDataAreaEditor) {
         super(aDataAreaEditor);
@@ -162,20 +163,22 @@ public class HexDataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate 
         BinaryContent binaryContent = null;
         try {
 
-            String ccsid = getWrappedDataSpace().getCCSIDEncoding();
-            if (ccsid.startsWith("Cp")) { //$NON-NLS-1$
-                ccsid = ccsid.substring(2);
+            String encoding = getWrappedDataSpace().getCCSIDEncoding();
+            String description = HexEditorCharsets.findDescription(ccsids, encoding);
+            if (description == null && HexEditorCharsets.isSupported(encoding)) {
+                /*
+                 * The list has no entry for the encoding of the data space,
+                 * e.g. UTF-8 or Cp437 of a PC file. The encoding is added, so
+                 * that the editor does not convert with another CCSID. An
+                 * encoding, that the Java runtime does not know, would fail;
+                 * then the first entry is used.
+                 */
+                ccsids.put(encoding, encoding);
+                comboCcsid.add(encoding);
+                description = encoding;
             }
 
-            int index = -1;
-            String key = ccsid + ":"; //$NON-NLS-1$
-            String[] items = comboCcsid.getItems();
-            for (int i = 0; i < items.length; i++) {
-                if (items[i].startsWith(key)) {
-                    index = i;
-                }
-            }
-
+            int index = description == null ? -1 : comboCcsid.indexOf(description);
             if (index >= 0) {
                 comboCcsid.select(index);
             } else {
@@ -218,8 +221,8 @@ public class HexDataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate 
         Properties ccsids = new Properties();
 
         try {
-            InputStream inStream = getClass().getClassLoader().getResourceAsStream(
-                "/biz/isphere/core/swt/widgets/hexeditor/internal/ccsid.properties");
+            InputStream inStream = getClass().getClassLoader()
+                .getResourceAsStream("/biz/isphere/core/swt/widgets/hexeditor/internal/ccsid.properties");
             ccsids.load(inStream);
             return ccsids;
         } catch (Throwable e) {
@@ -255,6 +258,17 @@ public class HexDataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate 
         statusMessage = message;
     }
 
+    /**
+     * Sets a message, that the status line shows, while there is no other
+     * message, e.g. why the content is shown in the hex editor.
+     *
+     * @param message - message or <code>null</code>
+     */
+    public void setHintMessage(String message) {
+        hintMessage = message;
+    }
+
+    @Override
     public void updateActionStatus() {
 
         updateActionStatus(ActionFactory.CUT.getId());
@@ -292,7 +306,11 @@ public class HexDataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate 
         statusLine.setShowMessage(true);
 
         if (statusLine != null) {
-            statusLine.setMessage(statusMessage);
+            if (statusMessage != null) {
+                statusLine.setMessage(statusMessage);
+            } else {
+                statusLine.setMessage(hintMessage);
+            }
             statusMessage = null;
             if (dataAreaText != null) {
                 if (dataAreaText.isSelected()) {
@@ -454,11 +472,13 @@ public class HexDataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate 
             findReplaceAction = new FindReplaceAction(ResourceBundle.getBundle("org.eclipse.ui.texteditor.ConstructedTextEditorMessages"), null,
                 anEditorPart) {
 
+                @Override
                 public void run() {
                     displayInformationalMessage();
                     super.run();
                 }
 
+                @Override
                 public void runWithEvent(Event event) {
                     displayInformationalMessage();
                     super.runWithEvent(event);
