@@ -37,6 +37,13 @@
 	<p>
 	Or press the [Cancel] button to use the default editor.
 	<p>
+	An editor cannot show a negative value of a decimal data area (*DEC),
+	whose integer part needs all integer digits, e.g. -123.40 with length 5
+	and 2 decimal positions, or a negative value of a decimal data area,
+	that has only decimal positions, because the negative sign takes the
+	place of the first digit. Such a value is shown in the default editor
+	instead, and the status line tells why.
+	<p>
 	<h2>Object Locks</h2>
 	<p>
 		The data space editor adds an <i>Exclusive Allow Read</i> lock

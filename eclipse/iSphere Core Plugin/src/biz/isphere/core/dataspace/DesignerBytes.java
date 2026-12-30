@@ -25,6 +25,13 @@ import biz.isphere.core.dataspace.rse.DE;
  * with length 5 and 2 decimal positions.</li>
  * <li>*LGL: <code>1</code> for true and <code>0</code> for false.</li>
  * </ul>
+ * Because the negative sign takes the place of the first digit, a negative *DEC
+ * value has no bytes, if its integer part needs all integer digits or if the
+ * data area has only decimal positions, e.g. -123.40 with length 5 and 2
+ * decimal positions, -12345 with length 5 and no decimal positions or -0.5 with
+ * length 1 and 1 decimal position. {@link #fitsDecimal(BigDecimal, int, int)}
+ * tells, whether a value has bytes.
+ * <p>
  * The editor of objects of the IBM i and the editor of PC files use the same
  * conversion, so that an editor of the designer shows and saves the same value
  * in both.
@@ -48,6 +55,34 @@ public final class DesignerBytes {
     public static byte[] fromDecimal(BigDecimal value, int length, int decimalPositions) {
         String decimalValue = BigDecimalHelper.getFixLength(value, length, decimalPositions);
         return decimalValue.replaceAll("\\.", "").getBytes(); //$NON-NLS-1$ //$NON-NLS-2$
+    }
+
+    /**
+     * Returns whether {@link #fromDecimal(BigDecimal, int, int)} can convert
+     * the value of a decimal data area. A negative value cannot be converted,
+     * if its integer part needs all integer digits or if the data area has only
+     * decimal positions, because the negative sign takes the place of the first
+     * digit, e.g. -123.40 with length 5 and 2 decimal positions.
+     *
+     * @param value - value of the data area or <code>null</code>, if it could
+     *        not be read
+     * @param length - total number of digits
+     * @param decimalPositions - number of decimal positions
+     * @return <code>true</code>, if the value can be converted or is
+     *         <code>null</code>, otherwise <code>false</code>
+     */
+    public static boolean fitsDecimal(BigDecimal value, int length, int decimalPositions) {
+
+        if (value == null) {
+            return true;
+        }
+
+        try {
+            fromDecimal(value, length, decimalPositions);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     /**

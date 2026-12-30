@@ -8,6 +8,7 @@
 
 package biz.isphere.core.dataspaceeditor;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -35,6 +36,8 @@ import org.eclipse.ui.handlers.IHandlerService;
 import org.eclipse.ui.part.EditorPart;
 
 import biz.isphere.core.Messages;
+import biz.isphere.core.dataspace.DecimalDataAreaValue;
+import biz.isphere.core.dataspace.DesignerBytes;
 import biz.isphere.core.dataspace.IDataSpace;
 import biz.isphere.core.dataspace.file.DataSpaceExportHandler;
 import biz.isphere.core.dataspace.rse.AbstractWrappedDataSpace;
@@ -326,8 +329,11 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
      * {@link UnsupportedDataAreaEditorDelegate} is returned. A character data
      * area, whose text a text field cannot keep or whose text has not one
      * character per byte, is shown in the hex editor (see
-     * {@link CharacterDataAreaText}).
-     * 
+     * {@link CharacterDataAreaText}). A decimal data area, whose value the
+     * editor selected from the Data Space Editor Designer cannot show (see
+     * {@link DesignerBytes#fitsDecimal(BigDecimal, int, int)}), is shown in the
+     * default editor of decimal data areas.
+     *
      * @return editor delegate
      */
     private AbstractDataSpaceEditorDelegate createEditorDelegate() {
@@ -351,6 +357,15 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
         }
 
         if (selectedEditor != null) {
+            if (AbstractWrappedDataSpace.DECIMAL.equals(getWrappedDataArea().getDataType())) {
+                BigDecimal value = getWrappedDataArea().getDecimalValue();
+                if (!DesignerBytes.fitsDecimal(value, getWrappedDataArea().getLength(), getWrappedDataArea().getDecimalPositions())) {
+                    DecimalDataAreaEditorDelegate decimalEditorDelegate = new DecimalDataAreaEditorDelegate(this);
+                    decimalEditorDelegate.setHintMessage(Messages.bind(Messages.DataSpaceEditor_Value_A_does_not_fit_into_layout_B,
+                        DecimalDataAreaValue.toText(value), selectedEditor.getName()));
+                    return decimalEditorDelegate;
+                }
+            }
             return new DataSpaceEditorDelegate(this, selectedEditor);
         }
 

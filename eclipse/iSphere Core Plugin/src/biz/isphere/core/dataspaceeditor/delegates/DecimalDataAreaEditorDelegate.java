@@ -53,6 +53,7 @@ public class DecimalDataAreaEditorDelegate extends AbstractDataSpaceEditorDelega
     private TextControlMouseMoveListener mouseMoveListener;
 
     private String statusMessage;
+    private String hintMessage;
 
     public DecimalDataAreaEditorDelegate(AbstractDataSpaceEditor aDataAreaEditor) {
         super(aDataAreaEditor);
@@ -121,6 +122,17 @@ public class DecimalDataAreaEditorDelegate extends AbstractDataSpaceEditorDelega
         updateStatusLine();
     }
 
+    /**
+     * Sets a message, that the status line shows, while there is no other
+     * message, e.g. why the value is not shown in the editor selected from the
+     * Data Space Editor Designer.
+     *
+     * @param message - message or <code>null</code>
+     */
+    public void setHintMessage(String message) {
+        hintMessage = message;
+    }
+
     @Override
     public void updateActionStatus() {
 
@@ -161,7 +173,11 @@ public class DecimalDataAreaEditorDelegate extends AbstractDataSpaceEditorDelega
         statusLine.setShowValue(false);
         statusLine.setShowMessage(true);
 
-        statusLine.setMessage(statusMessage);
+        if (statusMessage != null) {
+            statusLine.setMessage(statusMessage);
+        } else {
+            statusLine.setMessage(hintMessage);
+        }
         statusMessage = null;
     }
 

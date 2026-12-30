@@ -22,6 +22,7 @@ import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 
+import biz.isphere.base.internal.ExceptionHelper;
 import biz.isphere.core.ISpherePlugin;
 import biz.isphere.core.Messages;
 import biz.isphere.core.dataspace.IDataSpace;
@@ -50,6 +51,7 @@ public class DataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate imp
     private List<Control> controls;
     private DDataSpaceValue dataSpaceValue;
     private Composite dialogEditor;
+    private String readErrorMessage;
 
     public DataSpaceEditorDelegate(AbstractDataSpaceEditor aDataAreaEditor, DEditor dEditor) {
         super(aDataAreaEditor);
@@ -101,12 +103,21 @@ public class DataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate imp
                 }
             } catch (Throwable e) {
                 ISpherePlugin.logError(e.getMessage(), e);
-                MessageDialog.openError(shell, Messages.E_R_R_O_R, e.getLocalizedMessage());
+                String message = ExceptionHelper.getLocalizedMessage(e);
+                if (dataSpaceValue == null) {
+                    readErrorMessage = message;
+                }
+                MessageDialog.openError(shell, Messages.E_R_R_O_R, message);
             }
 
-            // Add 'dirty' listener
-            for (Control control : controls) {
-                manager.addControlModifyListener(control, this);
+            if (dataSpaceValue == null) {
+                // Without a value, there is nothing to change and to save.
+                dialogEditor.setEnabled(false);
+            } else {
+                // Add 'dirty' listener
+                for (Control control : controls) {
+                    manager.addControlModifyListener(control, this);
+                }
             }
         }
 
@@ -121,7 +132,8 @@ public class DataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate imp
     }
 
     /**
-     * Updates the status line.
+     * Updates the status line. It shows the error, if the value could not be
+     * read, otherwise nothing.
      */
     @Override
     public void updateStatusLine() {
@@ -134,7 +146,13 @@ public class DataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate imp
         statusLine.setShowMode(false);
         statusLine.setShowPosition(false);
         statusLine.setShowValue(false);
-        statusLine.setShowMessage(false);
+
+        if (readErrorMessage != null) {
+            statusLine.setShowMessage(true);
+            statusLine.setMessage(readErrorMessage);
+        } else {
+            statusLine.setShowMessage(false);
+        }
     }
 
     /**
@@ -147,6 +165,13 @@ public class DataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate imp
 
     @Override
     public void doSave(IProgressMonitor aMonitor) {
+
+        if (dataSpaceValue == null) {
+            // The value could not be read: the fields are disabled and the
+            // status line shows the error.
+            aMonitor.setCanceled(true);
+            return;
+        }
 
         Throwable exception = null;
         for (Control control : controls) {

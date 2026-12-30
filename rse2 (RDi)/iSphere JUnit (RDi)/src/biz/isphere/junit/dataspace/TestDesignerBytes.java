@@ -42,6 +42,31 @@ public class TestDesignerBytes {
     }
 
     @Test
+    public void testFitsDecimal() {
+        // a negative value, whose integer part needs all integer digits, or a
+        // negative value without integer digits
+        assertFitsDecimal(false, "-123.40", 5, 2); //$NON-NLS-1$
+        assertFitsDecimal(false, "-12345", 5, 0); //$NON-NLS-1$
+        assertFitsDecimal(false, "-0.12345", 5, 5); //$NON-NLS-1$
+        assertFitsDecimal(false, "-0.5", 1, 1); //$NON-NLS-1$
+        assertFitsDecimal(true, "-99.99", 5, 2); //$NON-NLS-1$
+        assertFitsDecimal(true, "-1.5", 5, 2); //$NON-NLS-1$
+        assertFitsDecimal(true, "-1234", 5, 0); //$NON-NLS-1$
+        assertFitsDecimal(true, "0.12345", 5, 5); //$NON-NLS-1$
+        assertFitsDecimal(true, "0", 24, 9); //$NON-NLS-1$
+        // values without negative sign, that do not fit
+        assertFitsDecimal(false, "1234.5", 5, 2); //$NON-NLS-1$
+        assertFitsDecimal(false, "1.234", 5, 2); //$NON-NLS-1$
+    }
+
+    @Test
+    public void testFitsDecimalNull() {
+        // a value, that could not be read, is left to the editor of the
+        // designer
+        assertTrue(DesignerBytes.fitsDecimal(null, 5, 2));
+    }
+
+    @Test
     public void testDecimalInvalidBytes() {
         try {
             DesignerBytes.toDecimal("12a45".getBytes(), 5, 2); //$NON-NLS-1$
@@ -65,6 +90,22 @@ public class TestDesignerBytes {
         byte[] bytes = DesignerBytes.fromDecimal(new BigDecimal(value), length, decimalPositions);
         assertArrayEquals(digits.getBytes(), bytes);
         assertEquals(value, DesignerBytes.toDecimal(bytes, length, decimalPositions).toPlainString());
+    }
+
+    private void assertFitsDecimal(boolean expected, String value, int length, int decimalPositions) {
+        BigDecimal decimal = new BigDecimal(value);
+        boolean fits = DesignerBytes.fitsDecimal(decimal, length, decimalPositions);
+        assertEquals(value, expected, fits);
+
+        // fitsDecimal() is false exactly when fromDecimal() throws
+        boolean converted;
+        try {
+            DesignerBytes.fromDecimal(decimal, length, decimalPositions);
+            converted = true;
+        } catch (IllegalArgumentException e) {
+            converted = false;
+        }
+        assertEquals(value, converted, fits);
     }
 
     private void assertDoesNotFit(String value, int length, int decimalPositions) {
