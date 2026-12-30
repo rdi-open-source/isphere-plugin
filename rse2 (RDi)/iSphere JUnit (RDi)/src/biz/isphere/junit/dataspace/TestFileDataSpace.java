@@ -25,6 +25,7 @@ import org.junit.Test;
 import com.ibm.as400.access.CharConverter;
 
 import biz.isphere.core.dataspace.file.DataSpaceFile;
+import biz.isphere.core.dataspaceeditordesigner.model.DDataSpaceValue;
 import biz.isphere.core.dataspacefileeditor.FileDataSpace;
 import biz.isphere.core.internal.RemoteObject;
 
@@ -104,7 +105,9 @@ public class TestFileDataSpace {
         assertEquals("12.50", dataSpace.getDecimalValue().toPlainString()); //$NON-NLS-1$
 
         assertNull(dataSpace.setValue(new BigDecimal("-1.25"))); //$NON-NLS-1$
-        assertArrayEquals(new byte[] { 0x00, 0x12, 0x5D }, dataSpace.getBytes());
+        // the file stores the value packed, the designer gets the digits
+        assertArrayEquals(new byte[] { 0x00, 0x12, 0x5D }, file.getBytes());
+        assertArrayEquals("-0125".getBytes(), dataSpace.getBytes()); //$NON-NLS-1$
         assertEquals("-1.25", dataSpace.getDecimalValue().toPlainString()); //$NON-NLS-1$
 
         assertNotNull(dataSpace.setValue(new BigDecimal("1234.5"))); //$NON-NLS-1$
@@ -112,17 +115,75 @@ public class TestFileDataSpace {
 
     @Test
     public void testLogical() throws Throwable {
-        DataSpaceFile file = new DataSpaceFile();
-        file.setCcsid(273);
-        file.setObjectType(DataSpaceFile.TYPE_DATA_AREA);
-        file.setDataAreaType(DataSpaceFile.DATA_AREA_LOGICAL);
-        file.setBytes(new byte[] { DataSpaceFile.LOGICAL_FALSE });
+        DataSpaceFile file = newLogical(DataSpaceFile.LOGICAL_FALSE);
 
         FileDataSpace dataSpace = new FileDataSpace(file);
         assertEquals(Boolean.FALSE, dataSpace.getBooleanValue());
         dataSpace.setValue(Boolean.TRUE);
-        assertArrayEquals(new byte[] { DataSpaceFile.LOGICAL_TRUE }, dataSpace.getBytes());
+        // the file stores x'F1', the designer gets '1'
+        assertArrayEquals(new byte[] { DataSpaceFile.LOGICAL_TRUE }, file.getBytes());
+        assertArrayEquals("1".getBytes(), dataSpace.getBytes()); //$NON-NLS-1$
         assertNull(dataSpace.getCCSIDEncoding());
+    }
+
+    @Test
+    public void testSetBytesOfDesigner() throws Throwable {
+        // M4: the designer sets the bytes, that it got from getBytes()
+        DataSpaceFile logical = newLogical(DataSpaceFile.LOGICAL_FALSE);
+        new FileDataSpace(logical).setBytes("1".getBytes()); //$NON-NLS-1$
+        assertArrayEquals(new byte[] { DataSpaceFile.LOGICAL_TRUE }, logical.getBytes());
+        assertNull(logical.checkContent());
+        new FileDataSpace(logical).setBytes("0".getBytes()); //$NON-NLS-1$
+        assertArrayEquals(new byte[] { DataSpaceFile.LOGICAL_FALSE }, logical.getBytes());
+        assertNull(logical.checkContent());
+
+        DataSpaceFile decimal = newDecimal(5, 2, new byte[] { 0x01, 0x25, 0x0C });
+        new FileDataSpace(decimal).setBytes("-0125".getBytes()); //$NON-NLS-1$
+        assertArrayEquals(new byte[] { 0x00, 0x12, 0x5D }, decimal.getBytes());
+        assertNull(decimal.checkContent());
+    }
+
+    @Test
+    public void testDecimalWithoutBytesOfDesigner() throws Throwable {
+        // A negative value, that needs all digits, has no room for the sign
+        byte[] bytes = new byte[] { 0x12, 0x34, 0x5D };
+        DataSpaceFile decimal = newDecimal(5, 2, bytes);
+        assertNull(decimal.checkContent());
+        assertEquals("-123.45", decimal.getDecimalValue().toPlainString()); //$NON-NLS-1$
+        try {
+            new FileDataSpace(decimal).getBytes();
+            fail("IllegalArgumentException expected."); //$NON-NLS-1$
+        } catch (IllegalArgumentException e) {
+            // expected
+        }
+        assertArrayEquals(bytes, decimal.getBytes());
+    }
+
+    @Test
+    public void testDesignerEditor() throws Throwable {
+        // M4: path of DataSpaceEditorDelegate: getBytes() -> DDataSpaceValue ->
+        // set...() -> setBytes()
+        RemoteObject remoteObject = new RemoteObject((String)null, "DTA1", "CLAUDEISPH", "*DTAARA", ""); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+
+        DataSpaceFile logical = newLogical(DataSpaceFile.LOGICAL_TRUE);
+        FileDataSpace logicalDataSpace = new FileDataSpace(logical);
+        DDataSpaceValue logicalValue = DDataSpaceValue.getCharacterInstance(remoteObject, logicalDataSpace.getCCSIDEncoding(),
+            logicalDataSpace.getBytes());
+        assertEquals(Boolean.TRUE, logicalValue.getBoolean(0, 1));
+        logicalValue.setBoolean(Boolean.TRUE, 0, 1);
+        logicalDataSpace.setBytes(logicalValue.getBytes());
+        assertArrayEquals(new byte[] { DataSpaceFile.LOGICAL_TRUE }, logical.getBytes());
+        assertNull(logical.checkContent());
+
+        DataSpaceFile decimal = newDecimal(5, 2, new byte[] { 0x12, 0x34, 0x5F });
+        FileDataSpace decimalDataSpace = new FileDataSpace(decimal);
+        DDataSpaceValue decimalValue = DDataSpaceValue.getCharacterInstance(remoteObject, decimalDataSpace.getCCSIDEncoding(),
+            decimalDataSpace.getBytes());
+        assertEquals("123.45", decimalValue.getDecimal(0, 5, 2).toPlainString()); //$NON-NLS-1$
+        decimalValue.setDecimal(new BigDecimal("-1.25"), 0, 5, 2); //$NON-NLS-1$
+        decimalDataSpace.setBytes(decimalValue.getBytes());
+        assertArrayEquals(new byte[] { 0x00, 0x12, 0x5D }, decimal.getBytes());
+        assertNull(decimal.checkContent());
     }
 
     @Test
@@ -213,6 +274,26 @@ public class TestFileDataSpace {
             DataSpaceFile.getPropertiesFile(binFile).delete();
             folder.delete();
         }
+    }
+
+    private DataSpaceFile newLogical(byte value) {
+        DataSpaceFile file = new DataSpaceFile();
+        file.setCcsid(273);
+        file.setObjectType(DataSpaceFile.TYPE_DATA_AREA);
+        file.setDataAreaType(DataSpaceFile.DATA_AREA_LOGICAL);
+        file.setBytes(new byte[] { value });
+        return file;
+    }
+
+    private DataSpaceFile newDecimal(int length, int decimalPositions, byte[] bytes) {
+        DataSpaceFile file = new DataSpaceFile();
+        file.setCcsid(273);
+        file.setObjectType(DataSpaceFile.TYPE_DATA_AREA);
+        file.setDataAreaType(DataSpaceFile.DATA_AREA_DECIMAL);
+        file.setLength(length);
+        file.setDecimalPositions(decimalPositions);
+        file.setBytes(bytes);
+        return file;
     }
 
     private DataSpaceFile newCharacter(int ccsid, int length) {

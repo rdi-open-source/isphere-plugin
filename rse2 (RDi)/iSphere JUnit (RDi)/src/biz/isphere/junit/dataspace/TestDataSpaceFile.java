@@ -162,6 +162,29 @@ public class TestDataSpaceFile {
     }
 
     @Test
+    public void testCheckContentPackedDigitBeyondLength() {
+        // N7: the packed bytes of an even number of digits have room for one
+        // digit more, which must be zero
+        assertEquals(DataSpaceFileError.INVALID_PACKED_VALUE,
+            check(DataSpaceFile.TYPE_DATA_AREA, DataSpaceFile.DATA_AREA_DECIMAL, 4, 2, new byte[] { (byte)0x99, (byte)0x99, (byte)0x9F })
+                .getReason());
+        assertNull(DataSpaceFile.checkContent(DataSpaceFile.TYPE_DATA_AREA, DataSpaceFile.DATA_AREA_DECIMAL, 4, 2,
+            new byte[] { 0x09, (byte)0x99, (byte)0x9F }));
+        assertEquals("99.99", newDecimal(4, 2, new byte[] { 0x09, (byte)0x99, (byte)0x9F }).getDecimalValue().toPlainString()); //$NON-NLS-1$
+
+        byte[] packed24 = new byte[13];
+        packed24[0] = 0x10;
+        packed24[12] = 0x0F;
+        assertEquals(DataSpaceFileError.INVALID_PACKED_VALUE,
+            check(DataSpaceFile.TYPE_DATA_AREA, DataSpaceFile.DATA_AREA_DECIMAL, 24, 9, packed24).getReason());
+
+        // an odd number of digits fills the packed bytes
+        assertNull(DataSpaceFile.checkContent(DataSpaceFile.TYPE_DATA_AREA, DataSpaceFile.DATA_AREA_DECIMAL, 5, 2,
+            new byte[] { (byte)0x99, (byte)0x99, (byte)0x9F }));
+        assertEquals("999.99", newDecimal(5, 2, new byte[] { (byte)0x99, (byte)0x99, (byte)0x9F }).getDecimalValue().toPlainString()); //$NON-NLS-1$
+    }
+
+    @Test
     public void testCcsid() {
         assertTrue(DataSpaceFile.isValidCcsid(37));
         assertTrue(DataSpaceFile.isValidCcsid(273));
@@ -300,6 +323,16 @@ public class TestDataSpaceFile {
             fail("Error expected."); //$NON-NLS-1$
         }
         return error;
+    }
+
+    private DataSpaceFile newDecimal(int length, int decimalPositions, byte[] bytes) {
+        DataSpaceFile dataSpaceFile = new DataSpaceFile();
+        dataSpaceFile.setObjectType(DataSpaceFile.TYPE_DATA_AREA);
+        dataSpaceFile.setDataAreaType(DataSpaceFile.DATA_AREA_DECIMAL);
+        dataSpaceFile.setLength(length);
+        dataSpaceFile.setDecimalPositions(decimalPositions);
+        dataSpaceFile.setBytes(bytes);
+        return dataSpaceFile;
     }
 
     private DataSpaceFile createUserSpace(byte[] bytes) {

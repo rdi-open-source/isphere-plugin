@@ -226,9 +226,18 @@ public class DataSpaceFile {
             if (someBytes.length != expectedLength) {
                 return new DataSpaceFileError(DataSpaceFileError.WRONG_LENGTH, someBytes.length, expectedLength);
             }
+            BigDecimal value;
             try {
-                new AS400PackedDecimal(aLength, aDecimalPositions).toObject(someBytes);
+                value = (BigDecimal)new AS400PackedDecimal(aLength, aDecimalPositions).toObject(someBytes);
             } catch (NumberFormatException e) {
+                return new DataSpaceFileError(DataSpaceFileError.INVALID_PACKED_VALUE);
+            }
+            /*
+             * The packed bytes of an even number of digits have room for one
+             * digit more. jt400 reads it, too: then the value does not fit into
+             * the data area.
+             */
+            if (value.precision() > aLength) {
                 return new DataSpaceFileError(DataSpaceFileError.INVALID_PACKED_VALUE);
             }
             return null;

@@ -15,6 +15,7 @@ import com.ibm.as400.access.CharConverter;
 
 import biz.isphere.core.Messages;
 import biz.isphere.core.dataspace.DecimalDataAreaValue;
+import biz.isphere.core.dataspace.DesignerBytes;
 import biz.isphere.core.dataspace.IDataSpace;
 import biz.isphere.core.dataspace.file.DataSpaceFile;
 import biz.isphere.core.internal.RemoteObject;
@@ -22,8 +23,11 @@ import biz.isphere.core.internal.RemoteObject;
 /**
  * Content of a data space object, that was read from a PC file. It does not
  * need a connection to an IBM i: the text fields are converted with the CCSID
- * of the file, decimal data areas are stored packed, logical data areas as
- * x'F0'/x'F1', like on the IBM i.
+ * of the file. The file stores decimal data areas packed and logical data areas
+ * as x'F0'/x'F1', like on the IBM i. {@link #getBytes()} and
+ * {@link #setBytes(byte[])} convert them to and from the representation of
+ * {@link IDataSpace#getBytes()}, that the editor of objects of the IBM i uses
+ * for the Data Space Editor Designer, too.
  */
 public class FileDataSpace implements IDataSpace {
 
@@ -176,22 +180,44 @@ public class FileDataSpace implements IDataSpace {
         return null;
     }
 
+    /**
+     * Returns the bytes in the representation of {@link IDataSpace#getBytes()}:
+     * the bytes of the file for user spaces and character data areas, the
+     * converted value for decimal and logical data areas.
+     */
     public byte[] getBytes() throws Throwable {
-        return dataSpaceFile.getBytes().clone();
+
+        if (isDecimal()) {
+            return DesignerBytes.fromDecimal(getDecimalValue(), getLength(), getDecimalPositions());
+        } else if (isLogical()) {
+            return DesignerBytes.fromBoolean(getBooleanValue().booleanValue());
+        } else {
+            return dataSpaceFile.getBytes().clone();
+        }
     }
 
     /**
-     * Sets the bytes. A user space takes any length, the length of a character
-     * data area is fixed.
+     * Sets the bytes in the representation of {@link IDataSpace#getBytes()}. A
+     * user space takes any length, the length of a character data area is
+     * fixed. The value of a decimal data area is stored packed, the value of a
+     * logical data area as x'F0'/x'F1'.
      */
     public void setBytes(byte[] bytes) throws Throwable {
 
-        if (!DataSpaceFile.TYPE_USER_SPACE.equals(getObjectType()) && bytes.length != dataSpaceFile.getBytes().length) {
-            throw new IllegalArgumentException(Messages.bind(Messages.DataSpaceFile_Error_wrong_length_A_B,
-                new Object[] { Integer.toString(bytes.length), Integer.toString(dataSpaceFile.getBytes().length) }));
+        if (isDecimal()) {
+            Throwable exception = setValue(DesignerBytes.toDecimal(bytes, getLength(), getDecimalPositions()));
+            if (exception != null) {
+                throw exception;
+            }
+        } else if (isLogical()) {
+            setValue(Boolean.valueOf(DesignerBytes.toBoolean(bytes)));
+        } else {
+            if (!DataSpaceFile.TYPE_USER_SPACE.equals(getObjectType()) && bytes.length != dataSpaceFile.getBytes().length) {
+                throw new IllegalArgumentException(Messages.bind(Messages.DataSpaceFile_Error_wrong_length_A_B,
+                    new Object[] { Integer.toString(bytes.length), Integer.toString(dataSpaceFile.getBytes().length) }));
+            }
+            dataSpaceFile.setBytes(bytes.clone());
         }
-
-        dataSpaceFile.setBytes(bytes.clone());
     }
 
     private CharConverter getConverter() throws Exception {

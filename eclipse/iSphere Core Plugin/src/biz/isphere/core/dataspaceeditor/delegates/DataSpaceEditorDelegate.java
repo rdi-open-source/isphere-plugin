@@ -22,7 +22,6 @@ import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 
-import biz.isphere.base.internal.ExceptionHelper;
 import biz.isphere.core.ISpherePlugin;
 import biz.isphere.core.Messages;
 import biz.isphere.core.dataspace.IDataSpace;
@@ -167,11 +166,8 @@ public class DataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate imp
 
         handleSaveResult(aMonitor, exception);
 
-        if (exception != null) {
-            if (mustLogException(exception)) {
-                ISpherePlugin.logError(exception.getMessage(), exception);
-            }
-            MessageDialog.openError(shell, Messages.E_R_R_O_R, ExceptionHelper.getLocalizedMessage(exception));
+        if (exception != null && mustLogException(exception)) {
+            ISpherePlugin.logError(exception.getMessage(), exception);
         }
     }
 

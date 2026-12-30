@@ -29,7 +29,6 @@ import biz.isphere.core.dataspaceeditordesigner.gui.designer.ControlPayload;
 import biz.isphere.core.dataspaceeditordesigner.listener.AdapterButtonModifiedListener;
 import biz.isphere.core.dataspaceeditordesigner.listener.AdapterTextModifiedListener;
 import biz.isphere.core.dataspaceeditordesigner.listener.IWidgetModifyListener;
-import biz.isphere.core.internal.Validator;
 import biz.isphere.core.swt.widgets.WidgetFactory;
 
 /**
@@ -261,31 +260,6 @@ public final class DataSpaceEditorManager {
         widget.getParent().moveDownWidget(widget, positions);
     }
 
-    public boolean validate(Control[] controls) {
-        for (Control control : controls) {
-            if (getPayloadFromControl(control) != null) {
-                AbstractDWidget widget = getWidgetFromControl(control);
-
-                if (widget instanceof DBoolean) {
-                    return validateBoolean(getButtonControl(control));
-                } else if (widget instanceof DDecimal) {
-                    return validateDecimal(getTextControl(control));
-                } else if (widget instanceof DLongInteger) {
-                    return validateLongInteger(getTextControl(control));
-                } else if (widget instanceof DInteger) {
-                    return validateInteger(getTextControl(control));
-                } else if (widget instanceof DShortInteger) {
-                    return validateShort(getTextControl(control));
-                } else if (widget instanceof DTinyInteger) {
-                    return validateTiny(getTextControl(control));
-                } else if (widget instanceof DText) {
-                    return validateText(getTextControl(control));
-                }
-            }
-        }
-        return true;
-    }
-
     public DEditor createDialogFromTemplate(DTemplateEditor template) {
         DEditor dDialog = new DEditor(template.getName(), template.getDescription(), template.getColumns());
         return dDialog;
@@ -413,83 +387,8 @@ public final class DataSpaceEditorManager {
         return false;
     }
 
-    private boolean validateBoolean(Button button) {
-        return true;
-    }
-
-    private boolean validateDecimal(Text text) {
-        Validator validator = getDecimalValidator(text);
-        return validator.validate(text.getText());
-    }
-
-    private boolean validateLongInteger(Text text) {
-        try {
-            Long.parseLong(text.getText());
-            return true;
-        } catch (NumberFormatException e) {
-            return false;
-        }
-    }
-
-    private boolean validateInteger(Text text) {
-        try {
-            Integer.parseInt(text.getText());
-            return true;
-        } catch (NumberFormatException e) {
-            return false;
-        }
-    }
-
-    private boolean validateShort(Text text) {
-        try {
-            Short.parseShort(text.getText());
-            return true;
-        } catch (NumberFormatException e) {
-            return false;
-        }
-    }
-
-    private boolean validateTiny(Text text) {
-        try {
-            Byte.parseByte(text.getText());
-            return true;
-        } catch (NumberFormatException e) {
-            return false;
-        }
-    }
-
-    private boolean validateText(Text text) {
-        return true;
-    }
-
-    private Button getButtonControl(Control control) {
-        return ((Button)control);
-    }
-
-    private Text getTextControl(Control control) {
-        return ((Text)control);
-    }
-
-    private Validator getDecimalValidator(Control control) {
-        AbstractDWidget widget = getWidgetFromControl(control);
-        if (!(widget instanceof DDecimal)) {
-            return null;
-        }
-
-        DDecimal dDecimal = (DDecimal)widget;
-        Validator validator = Validator.getDecimalInstance(dDecimal.getLength(), dDecimal.getFraction());
-
-        return validator;
-    }
-
     private void setPayload(Control control, AbstractDWidget widget) {
         control.setData(DE.KEY_DATA_SPACE_PAYLOAD, new ControlPayload(widget, control));
-    }
-
-    public AbstractDWidget getWidgetFromControl(Control control) {
-        ControlPayload payload = getPayloadFromControl(control);
-        AbstractDWidget widget = payload.getWidget();
-        return widget;
     }
 
     public String getControlValue(Control control) {

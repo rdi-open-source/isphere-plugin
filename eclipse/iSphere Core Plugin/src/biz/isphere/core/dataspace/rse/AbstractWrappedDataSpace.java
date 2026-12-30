@@ -18,11 +18,11 @@ import com.ibm.as400.access.LogicalDataArea;
 import com.ibm.as400.access.QSYSObjectPathName;
 import com.ibm.as400.access.UserSpace;
 
-import biz.isphere.base.internal.BigDecimalHelper;
 import biz.isphere.base.internal.StringHelper;
 import biz.isphere.core.ISpherePlugin;
 import biz.isphere.core.Messages;
 import biz.isphere.core.dataspace.DecimalDataAreaValue;
+import biz.isphere.core.dataspace.DesignerBytes;
 import biz.isphere.core.dataspace.IDataSpace;
 import biz.isphere.core.dataspaceeditor.QWCRDTAA;
 import biz.isphere.core.internal.ISeries;
@@ -275,11 +275,15 @@ public abstract class AbstractWrappedDataSpace implements IDataSpace {
         }
 
         try {
-            DecimalDataAreaValue.write(as400, getLibrary(), getName(), aValue);
+            writeDecimalValue(aValue);
             return null;
         } catch (Throwable e) {
             return handleSaveError("Failed to save decimal data area value.", e); //$NON-NLS-1$
         }
+    }
+
+    private void writeDecimalValue(BigDecimal aValue) throws Exception {
+        DecimalDataAreaValue.write(as400, getLibrary(), getName(), aValue);
     }
 
     /**
@@ -321,11 +325,15 @@ public abstract class AbstractWrappedDataSpace implements IDataSpace {
         }
 
         try {
-            ((LogicalDataArea)getOrLoadDataSpace()).write(aValue);
+            writeBooleanValue(aValue);
             return null;
         } catch (Throwable e) {
             return handleSaveError("Failed to save boolean data area value.", e); //$NON-NLS-1$
         }
+    }
+
+    private void writeBooleanValue(Boolean aValue) throws Exception {
+        ((LogicalDataArea)getOrLoadDataSpace()).write(aValue);
     }
 
     /**
@@ -370,16 +378,9 @@ public abstract class AbstractWrappedDataSpace implements IDataSpace {
             bytes = loadCharacterDataAreaBytes(characterDataArea);
         } else if (DECIMAL.equals(type)) {
             DecimalDataArea decimalDataArea = (DecimalDataArea)getOrLoadDataSpace();
-            String decimalValue = BigDecimalHelper.getFixLength(decimalDataArea.read(), decimalDataArea.getLength(),
-                decimalDataArea.getDecimalPositions());
-            bytes = decimalValue.replaceAll("\\.", "").getBytes(); //$NON-NLS-1$ //$NON-NLS-2$
+            bytes = DesignerBytes.fromDecimal(decimalDataArea.read(), decimalDataArea.getLength(), decimalDataArea.getDecimalPositions());
         } else if (LOGICAL.equals(type)) {
-            boolean isTrue = ((LogicalDataArea)getOrLoadDataSpace()).read();
-            if (isTrue) {
-                bytes = DE.BOOLEAN_TRUE_1.getBytes();
-            } else {
-                bytes = DE.BOOLEAN_FALSE_0.getBytes();
-            }
+            bytes = DesignerBytes.fromBoolean(((LogicalDataArea)getOrLoadDataSpace()).read());
         } else {
             throw produceIllegalMethodAccessException("getDataAreaBytes()"); //$NON-NLS-1$
         }
@@ -387,14 +388,17 @@ public abstract class AbstractWrappedDataSpace implements IDataSpace {
         return bytes;
     }
 
-    private Throwable setDataAreaBytes(byte[] bytes) throws Throwable {
+    /**
+     * Writes the bytes to the data area. Every error is thrown and not logged
+     * here: the caller of setBytes() reports it.
+     */
+    private void setDataAreaBytes(byte[] bytes) throws Throwable {
 
         String type = getDataType();
         if (CHARACTER.equals(type)) {
             /*
              * jt400 writes the length of the data area and cuts a longer array
-             * off without an error (tested 2026-12-29). The exception is
-             * thrown, as setBytes() ignores the returned value.
+             * off without an error (tested 2026-12-29).
              */
             if (bytes.length != getLength()) {
                 throw new IllegalArgumentException(
@@ -403,20 +407,12 @@ public abstract class AbstractWrappedDataSpace implements IDataSpace {
             CharacterDataArea characterDataArea = (CharacterDataArea)getOrLoadDataSpace();
             saveCharacterDataAreaBytes(characterDataArea, bytes);
         } else if (DECIMAL.equals(type)) {
-            String decimalValue = BigDecimalHelper.getFixLength(bytes, getLength(), getDecimalPositions());
-            return setValue(new BigDecimal(decimalValue));
+            writeDecimalValue(DesignerBytes.toDecimal(bytes, getLength(), getDecimalPositions()));
         } else if (LOGICAL.equals(type)) {
-            String booleanValue = new String(bytes);
-            if (DE.BOOLEAN_TRUE_1.equals(booleanValue)) {
-                setValue(Boolean.TRUE);
-            } else {
-                setValue(Boolean.FALSE);
-            }
+            writeBooleanValue(Boolean.valueOf(DesignerBytes.toBoolean(bytes)));
         } else {
             throw produceIllegalMethodAccessException("getDataAreaBytes()"); //$NON-NLS-1$
         }
-
-        return null;
     }
 
     private byte[] getUserSpaceBytes() throws Throwable {
