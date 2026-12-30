@@ -26,7 +26,6 @@ import org.junit.Test;
 
 import com.ibm.as400.access.AS400;
 import com.ibm.as400.access.AS400JDBCDriver;
-import com.ibm.xtq.xslt.runtime.RuntimeError;
 
 import biz.isphere.base.internal.SqlHelper;
 import biz.isphere.base.internal.StringHelper;
@@ -85,7 +84,7 @@ public class SourceFileSearchTest {
                 jdbcConnection.close();
             }
         } catch (SQLException e) {
-            throw new RuntimeError(e);
+            throw new RuntimeException(e);
         }
     }
 
@@ -100,7 +99,7 @@ public class SourceFileSearchTest {
             currentLibrary = JUnitHelper.getCurrentLibrary(as400);
             JUnitHelper.setCurrentLibrary(as400, ISPHERE_PRODUCT_LIBRARY);
         } catch (Exception e) {
-            throw new RuntimeError(e);
+            throw new RuntimeException(e);
         }
 
     }
@@ -114,7 +113,7 @@ public class SourceFileSearchTest {
         try {
             JUnitHelper.setCurrentLibrary(as400, currentLibrary);
         } catch (Exception e) {
-            throw new RuntimeError(e);
+            throw new RuntimeException(e);
         }
     }
 
