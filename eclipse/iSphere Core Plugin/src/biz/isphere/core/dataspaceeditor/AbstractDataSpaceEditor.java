@@ -35,6 +35,7 @@ import org.eclipse.ui.PartInitException;
 import org.eclipse.ui.handlers.IHandlerService;
 import org.eclipse.ui.part.EditorPart;
 
+import biz.isphere.core.ISpherePlugin;
 import biz.isphere.core.Messages;
 import biz.isphere.core.dataspace.DecimalDataAreaValue;
 import biz.isphere.core.dataspace.DesignerBytes;
@@ -329,8 +330,10 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
      * {@link UnsupportedDataAreaEditorDelegate} is returned. A character data
      * area, whose text a text field cannot keep or whose text has not one
      * character per byte, is shown in the hex editor (see
-     * {@link CharacterDataAreaText}). A decimal data area, whose value the
-     * editor selected from the Data Space Editor Designer cannot show (see
+     * {@link CharacterDataAreaText}). So is a character data area with bytes,
+     * that its CCSID does not define (see {@link CharacterDataAreaConverter}).
+     * A decimal data area, whose value the editor selected from the Data Space
+     * Editor Designer cannot show (see
      * {@link DesignerBytes#fitsDecimal(BigDecimal, int, int)}), is shown in the
      * default editor of decimal data areas.
      *
@@ -382,6 +385,12 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
                 }
                 return hexEditorDelegate;
             }
+            String undefinedBytesHint = getUndefinedBytesHint(text);
+            if (undefinedBytesHint != null) {
+                HexDataSpaceEditorDelegate hexEditorDelegate = new HexDataSpaceEditorDelegate(this);
+                hexEditorDelegate.setHintMessage(undefinedBytesHint);
+                return hexEditorDelegate;
+            }
             return new CharacterDataAreaEditorDelegate(this);
         } else if (AbstractWrappedDataSpace.DECIMAL.equals(getWrappedDataArea().getDataType())) {
             return new DecimalDataAreaEditorDelegate(this);
@@ -390,6 +399,34 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
         }
 
         return new UnsupportedDataAreaEditorDelegate(this);
+    }
+
+    /**
+     * Returns the hint for the hex editor, if the text of a character data area
+     * does not give its bytes again, because they contain bytes, that the CCSID
+     * does not define. A text field would save them as substitution characters.
+     *
+     * @param text - text of the character data area or <code>null</code>
+     * @return hint or <code>null</code>, if the text gives the same bytes or if
+     *         the bytes cannot be checked
+     */
+    private String getUndefinedBytesHint(String text) {
+
+        if (text == null) {
+            return null;
+        }
+
+        try {
+            CharacterDataAreaConverter converter = getWrappedDataArea().getCharacterDataAreaConverter();
+            byte[] bytes = getWrappedDataArea().getBytes();
+            if (converter.isRoundTripExact(text, bytes)) {
+                return null;
+            }
+            return Messages.bind(Messages.DataSpaceEditor_Undefined_bytes_shown_in_hex_editor_A, Integer.toString(converter.getCcsid()));
+        } catch (Throwable e) {
+            ISpherePlugin.logError("Failed to check the bytes of the character data area.", e); //$NON-NLS-1$
+            return null;
+        }
     }
 
     /**

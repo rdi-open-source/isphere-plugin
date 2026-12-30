@@ -32,6 +32,7 @@ import org.eclipse.swt.widgets.Text;
 import biz.isphere.base.internal.ClipboardHelper;
 import biz.isphere.base.internal.StringHelper;
 import biz.isphere.core.Messages;
+import biz.isphere.core.dataspaceeditor.CharacterDataAreaConverter;
 import biz.isphere.core.dataspaceeditor.events.StatusChangedEvent;
 import biz.isphere.core.dataspaceeditor.events.StatusChangedListener;
 import biz.isphere.core.internal.ColorHelper;
@@ -60,6 +61,7 @@ public class DataAreaText {
     private boolean hasFocus = false;
     private boolean isDirty;
     private int lastTopIndex = -1;
+    private CharacterDataAreaConverter converter;
 
     private StatusChangedEvent lastStatusChangedEvent = null;
 
@@ -123,6 +125,18 @@ public class DataAreaText {
         textControl.setTextLimit(maxLengthWithCR);
     }
 
+    /**
+     * Sets the converter of the CCSID of the data area. Typing, pasting and
+     * replacing do not take a character, that the CCSID does not know, so that
+     * it is not saved as another character. The status line tells why.
+     *
+     * @param aConverter - converter of the data area or <code>null</code>, to
+     *        take every character
+     */
+    public void setConverter(CharacterDataAreaConverter aConverter) {
+        converter = aConverter;
+    }
+
     public void setText(String aText) {
         textControl.setText(toScreen(StringHelper.getFixLength(aText, maxLength)));
     }
@@ -178,7 +192,8 @@ public class DataAreaText {
      * @param aNewText - text that replaces the specified text range
      * @return <code>true</code>, if the text has been replaced, else
      *         <code>false</code>, e.g. when the data area has not enough space
-     *         for a longer text
+     *         for a longer text or when the CCSID does not know a character of
+     *         the text
      */
     public boolean replaceTextRange(Point aSelection, String aNewText) {
         int start = aSelection.x;
@@ -439,13 +454,22 @@ public class DataAreaText {
     /**
      * Replaces a text range. A longer text moves the rest of the text to the
      * right, in insert and in overwrite mode. It is refused with a message, if
-     * that would drop characters other than blanks at the end.
+     * that would drop characters other than blanks at the end, or if the text
+     * contains a character, that the CCSID of the data area does not know.
      *
      * @return <code>true</code>, if the text has been replaced
      */
     private boolean performReplaceTextRange(int aStart, int aLength, String aNewText) {
 
         String text = getText();
+
+        if (converter != null) {
+            int index = converter.indexOfUnknownCharacter(aNewText);
+            if (index >= 0) {
+                fireStatusChangedEvent(getUnknownCharacterMessage(aNewText, index));
+                return false;
+            }
+        }
 
         if (aNewText.length() > aLength) {
             if (!hasEnoughSpace(text, aStart, aLength, aNewText.length())) {
@@ -516,6 +540,19 @@ public class DataAreaText {
             length--;
         }
         return length;
+    }
+
+    /**
+     * Returns the message for a character, that the CCSID does not know. A
+     * character outside of the Basic Multilingual Plane is shown with its code
+     * point, not with a half of its surrogate pair.
+     */
+    private String getUnknownCharacterMessage(String aText, int anIndex) {
+        int codePoint = aText.codePointAt(anIndex);
+        String character = new String(Character.toChars(codePoint));
+        String hexCodePoint = String.format("%04X", Integer.valueOf(codePoint)); //$NON-NLS-1$
+        return Messages.bind(Messages.DataSpaceEditor_Character_not_available_A_B_C,
+            new Object[] { character, hexCodePoint, Integer.toString(converter.getCcsid()) });
     }
 
     private boolean isPrintable(char aCharacter) {

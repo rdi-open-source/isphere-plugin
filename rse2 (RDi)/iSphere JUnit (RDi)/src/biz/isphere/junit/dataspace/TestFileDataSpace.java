@@ -22,7 +22,9 @@ import java.util.Date;
 
 import org.junit.Test;
 
+import com.ibm.as400.access.AS400BidiTransform;
 import com.ibm.as400.access.CharConverter;
+import com.ibm.as400.access.ConverterImplRemote;
 
 import biz.isphere.core.dataspace.file.DataSpaceFile;
 import biz.isphere.core.dataspaceeditordesigner.model.DDataSpaceValue;
@@ -65,6 +67,21 @@ public class TestFileDataSpace {
         assertEquals("Cp1141", dataSpace.getCCSIDEncoding()); //$NON-NLS-1$
         assertNull(dataSpace.setValue("€")); //$NON-NLS-1$
         assertArrayEquals(new byte[] { (byte)0x9F, 0x40, 0x40 }, dataSpace.getBytes());
+    }
+
+    @Test
+    public void testCharacterBidi() throws Throwable {
+        // shalom olam 123 abc
+        assertBidiRoundTrip(424, "\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd 123 abc"); //$NON-NLS-1$
+        // marhaban bialealam
+        assertBidiRoundTrip(420, "\u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645"); //$NON-NLS-1$
+    }
+
+    @Test
+    public void testCharacterConverter() throws Exception {
+        assertEquals(273, new FileDataSpace(newCharacter(273, 1)).getCharacterDataAreaConverter().getCcsid());
+        assertNull(new FileDataSpace(newLogical(DataSpaceFile.LOGICAL_TRUE)).getCharacterDataAreaConverter());
+        assertNull(new FileDataSpace(newDecimal(5, 2, new byte[] { 0x01, 0x25, 0x0C })).getCharacterDataAreaConverter());
     }
 
     @Test
@@ -273,6 +290,35 @@ public class TestFileDataSpace {
             binFile.delete();
             DataSpaceFile.getPropertiesFile(binFile).delete();
             folder.delete();
+        }
+    }
+
+    /**
+     * The file tab shows a bidi text as the editor of the object of the IBM i
+     * (jt400 DataAreaImplRemote with the string type of the CCSID) and saves it
+     * byte by byte, unchanged and after a change of the last character.
+     */
+    private void assertBidiRoundTrip(int ccsid, String text) throws Throwable {
+
+        ConverterImplRemote objectTab = new ConverterImplRemote();
+        objectTab.setCcsid(ccsid, null);
+        int stringType = AS400BidiTransform.getStringType((char)ccsid);
+        byte[] bytes = objectTab.stringToByteArray(text, stringType);
+
+        DataSpaceFile file = newCharacter(ccsid, bytes.length);
+        file.setBytes(bytes.clone());
+        FileDataSpace dataSpace = new FileDataSpace(file);
+        assertEquals(text, dataSpace.getStringValue());
+
+        assertNull(dataSpace.setValue(dataSpace.getStringValue()));
+        assertArrayEquals(bytes, dataSpace.getBytes());
+
+        String changed = text.substring(0, text.length() - 1) + "X"; //$NON-NLS-1$
+        assertNull(dataSpace.setValue(changed));
+        byte[] expected = objectTab.stringToByteArray(changed, stringType);
+        assertArrayEquals(expected, dataSpace.getBytes());
+        for (int i = 0; i < bytes.length - 1; i++) {
+            assertEquals(bytes[i], expected[i]);
         }
     }
 

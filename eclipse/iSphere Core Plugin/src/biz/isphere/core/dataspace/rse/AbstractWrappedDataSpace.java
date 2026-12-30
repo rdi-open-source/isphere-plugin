@@ -24,6 +24,7 @@ import biz.isphere.core.Messages;
 import biz.isphere.core.dataspace.DecimalDataAreaValue;
 import biz.isphere.core.dataspace.DesignerBytes;
 import biz.isphere.core.dataspace.IDataSpace;
+import biz.isphere.core.dataspaceeditor.CharacterDataAreaConverter;
 import biz.isphere.core.dataspaceeditor.QWCRDTAA;
 import biz.isphere.core.internal.ISeries;
 import biz.isphere.core.internal.RemoteObject;
@@ -182,6 +183,20 @@ public abstract class AbstractWrappedDataSpace implements IDataSpace {
         } else {
             return ((UserSpace)getOrLoadDataSpace()).getSystem().getJobCCSIDEncoding();
         }
+    }
+
+    /**
+     * Returns the converter of the text of a character data area. jt400 reads
+     * and writes the text with the CCSID of the job.
+     *
+     * @return converter or <code>null</code> for a decimal or logical data area
+     * @throws Exception, if the CCSID is not supported
+     */
+    public CharacterDataAreaConverter getCharacterDataAreaConverter() throws Exception {
+        if (!CHARACTER.equals(getDataType())) {
+            return null;
+        }
+        return new CharacterDataAreaConverter(as400.getCcsid(), as400);
     }
 
     /**

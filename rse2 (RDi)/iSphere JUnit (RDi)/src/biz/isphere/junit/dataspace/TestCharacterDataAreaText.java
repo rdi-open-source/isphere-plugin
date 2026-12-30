@@ -8,6 +8,7 @@
 
 package biz.isphere.junit.dataspace;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -107,6 +108,31 @@ public class TestCharacterDataAreaText {
     public void testFileWithUtf16Characters() throws Exception {
         // CCSID 1200: every character needs two bytes
         assertTrue(needsHexEditor(1200, "ABCD")); //$NON-NLS-1$
+    }
+
+    @Test
+    public void testLowerCaseKeepsLength() {
+        // String.toLowerCase() makes two chars of the dotted capital I
+        String text = "\u0130STANBUL ABC"; //$NON-NLS-1$
+        String lowerCase = CharacterDataAreaText.toLowerCaseSameLength(text);
+        assertEquals(text.length(), lowerCase.length());
+        assertEquals("istanbul abc", lowerCase); //$NON-NLS-1$
+        assertEquals(9, lowerCase.indexOf("abc")); //$NON-NLS-1$
+    }
+
+    @Test
+    public void testLowerCaseOfSharpS() {
+        assertEquals("stra\u00dfe", CharacterDataAreaText.toLowerCaseSameLength("STRA\u00dfE")); //$NON-NLS-1$ //$NON-NLS-2$
+    }
+
+    @Test
+    public void testLowerCaseOfSigma() {
+        // final sigma, as String.toLowerCase() and equalsIgnoreCase() find it
+        String upperCase = CharacterDataAreaText.toLowerCaseSameLength("\u03a3\u0391\u03a3 \u039a\u0391\u0399"); //$NON-NLS-1$
+        String lowerCase = CharacterDataAreaText.toLowerCaseSameLength("\u03c3\u03b1\u03c2"); //$NON-NLS-1$
+        assertEquals(0, upperCase.indexOf(lowerCase));
+        assertEquals(CharacterDataAreaText.toLowerCaseSameLength("\u03c3\u03b1\u03c2"), //$NON-NLS-1$
+            CharacterDataAreaText.toLowerCaseSameLength("\u03a3\u0391\u03a3")); //$NON-NLS-1$
     }
 
     private boolean needsHexEditor(int ccsid, String text) throws Exception {

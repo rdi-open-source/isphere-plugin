@@ -41,6 +41,8 @@ import biz.isphere.base.internal.StringHelper;
 import biz.isphere.core.ISpherePlugin;
 import biz.isphere.core.Messages;
 import biz.isphere.core.dataspaceeditor.AbstractDataSpaceEditor;
+import biz.isphere.core.dataspaceeditor.CharacterDataAreaConverter;
+import biz.isphere.core.dataspaceeditor.CharacterDataAreaText;
 import biz.isphere.core.dataspaceeditor.StatusLine;
 import biz.isphere.core.dataspaceeditor.controls.DataAreaText;
 import biz.isphere.core.dataspaceeditor.events.StatusChangedEvent;
@@ -142,6 +144,7 @@ public class CharacterDataAreaEditorDelegate extends AbstractDataSpaceEditorDele
 
         dataAreaText = new DataAreaText(rulerArea, currentWidth);
         dataAreaText.setTextLimit(getWrappedDataSpace().getLength());
+        dataAreaText.setConverter(getCharacterDataAreaConverter());
         dataAreaText.setFont(getEditorFont());
         GridData dataAreaTextLayoutData = createRulerAndEditorLayoutData();
         dataAreaText.setLayoutData(dataAreaTextLayoutData);
@@ -155,6 +158,21 @@ public class CharacterDataAreaEditorDelegate extends AbstractDataSpaceEditorDele
         layoutEditorArea();
 
         parent.addPaintListener(new ParentPaintListener());
+    }
+
+    /**
+     * Returns the converter of the data area, so that the text field does not
+     * take characters, that the CCSID does not know.
+     *
+     * @return converter or <code>null</code>, if it is not available
+     */
+    private CharacterDataAreaConverter getCharacterDataAreaConverter() {
+        try {
+            return getWrappedDataSpace().getCharacterDataAreaConverter();
+        } catch (Exception e) {
+            ISpherePlugin.logError("Failed to get the converter of the character data area.", e); //$NON-NLS-1$
+            return null;
+        }
     }
 
     @Override
@@ -371,8 +389,8 @@ public class CharacterDataAreaEditorDelegate extends AbstractDataSpaceEditorDele
             index = matcher.start();
         } else {
             if (!aCaseSensitive) {
-                findRegEx = findRegEx.toLowerCase();
-                text = text.toLowerCase();
+                findRegEx = CharacterDataAreaText.toLowerCaseSameLength(findRegEx);
+                text = CharacterDataAreaText.toLowerCaseSameLength(text);
             }
             index = text.indexOf(findRegEx, offset);
             while (index >= 0 && aWholeWord && !isWholeWord(text, index, findRegEx.length())) {
@@ -463,14 +481,16 @@ public class CharacterDataAreaEditorDelegate extends AbstractDataSpaceEditorDele
      * {@inheritDoc}
      * <p>
      * Throws an {@link IllegalStateException}, if the data area has not enough
-     * space for a longer text. The <i>Find/Replace</i> dialog catches it, so
+     * space for a longer text or if the text contains a character, that the
+     * CCSID does not know. The status line shows the reason. The
+     * <i>Find/Replace</i> dialog catches the exception without showing it, so
      * that <i>Replace All</i> stops at the first refused match and does not
      * count it as replaced.
      */
     @Override
     public void replaceSelection(String aText) {
         if (!dataAreaText.replaceTextRange(getSelection(), aText)) {
-            throw new IllegalStateException(Messages.Not_enough_space_to_insert_text);
+            throw new IllegalStateException("The text was not replaced."); //$NON-NLS-1$
         }
     }
 

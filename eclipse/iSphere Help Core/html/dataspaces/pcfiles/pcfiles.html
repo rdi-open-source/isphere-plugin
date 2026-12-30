@@ -120,7 +120,12 @@
 				only, so the length stays the same. Character fields of a layout
 				of the Data Space Editor Designer do not keep these characters.
 				Content, that was not changed, is always saved and exported
-				unchanged.</td>
+				unchanged. A character data area with bytes, that the CCSID of
+				the file does not define, e.g. x'70' in CCSID 424, opens in the
+				hex editor, too, because the text field would save them as
+				substitution characters. The text field does not take a
+				character, that the CCSID of the file does not know; the status
+				bar says so.</td>
 		</tr>
 	</table>
 

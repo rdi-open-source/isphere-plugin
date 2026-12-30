@@ -10,6 +10,7 @@ package biz.isphere.core.dataspace;
 
 import java.math.BigDecimal;
 
+import biz.isphere.core.dataspaceeditor.CharacterDataAreaConverter;
 import biz.isphere.core.internal.RemoteObject;
 
 /**
@@ -52,6 +53,19 @@ public interface IDataSpace {
      * <code>null</code>, if it does not apply.
      */
     public String getCCSIDEncoding() throws Exception;
+
+    /**
+     * Returns the converter of the text of a character data area, as
+     * {@link #getStringValue()} and {@link #setValue(String)} convert it.
+     * <p>
+     * User spaces are treated like character data areas by
+     * {@link #getDataType()}, but this method does not promise a converter of
+     * their content.
+     *
+     * @return converter or <code>null</code> for a decimal or logical data area
+     * @throws Exception, if the CCSID is not supported
+     */
+    public CharacterDataAreaConverter getCharacterDataAreaConverter() throws Exception;
 
     public String getStringValue();
 

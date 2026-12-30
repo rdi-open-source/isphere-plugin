@@ -18,6 +18,7 @@ import biz.isphere.core.dataspace.DecimalDataAreaValue;
 import biz.isphere.core.dataspace.DesignerBytes;
 import biz.isphere.core.dataspace.IDataSpace;
 import biz.isphere.core.dataspace.file.DataSpaceFile;
+import biz.isphere.core.dataspaceeditor.CharacterDataAreaConverter;
 import biz.isphere.core.internal.RemoteObject;
 
 /**
@@ -116,9 +117,21 @@ public class FileDataSpace implements IDataSpace {
         return getConverter().getEncoding();
     }
 
+    /**
+     * Returns the converter of the CCSID of the file for character data areas
+     * and user spaces. It converts like jt400 for an object of the IBM i, also
+     * with a bidi CCSID.
+     */
+    public CharacterDataAreaConverter getCharacterDataAreaConverter() throws Exception {
+        if (isDecimal() || isLogical()) {
+            return null;
+        }
+        return new CharacterDataAreaConverter(dataSpaceFile.getCcsid());
+    }
+
     public String getStringValue() {
         try {
-            return getConverter().byteArrayToString(dataSpaceFile.getBytes());
+            return getCharacterDataAreaConverter().toText(dataSpaceFile.getBytes());
         } catch (Exception e) {
             return null;
         }
@@ -131,10 +144,10 @@ public class FileDataSpace implements IDataSpace {
     public Throwable setValue(String aValue) {
         try {
 
-            CharConverter converter = getConverter();
+            CharacterDataAreaConverter converter = getCharacterDataAreaConverter();
             int length = dataSpaceFile.getBytes().length;
-            byte[] text = converter.stringToByteArray(aValue);
-            byte[] blank = converter.stringToByteArray(" "); //$NON-NLS-1$
+            byte[] text = converter.toBytes(aValue);
+            byte[] blank = converter.toBytes(" "); //$NON-NLS-1$
             if (text.length > length || blank.length == 0 || (length - text.length) % blank.length != 0) {
                 return new IllegalArgumentException(Messages.bind(Messages.DataSpaceFile_Text_does_not_fit_A_B,
                     new Object[] { Integer.toString(text.length), Integer.toString(length) }));

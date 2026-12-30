@@ -10,7 +10,7 @@ package biz.isphere.core.dataspaceeditor;
 
 /**
  * Decides, whether the text of a character data area can be edited in a text
- * field.
+ * field, and prepares the text for the search of the text field.
  * <p>
  * The text field of
  * {@link biz.isphere.core.dataspaceeditor.delegates.CharacterDataAreaEditorDelegate}
@@ -62,5 +62,28 @@ public final class CharacterDataAreaText {
         }
 
         return needsHexEditor(text) || text.length() != byteLength;
+    }
+
+    /**
+     * Returns the text in lower case with the same length, so that the search
+     * of the text field, that ignores the case, finds the position in the
+     * original text. {@link String#toLowerCase()} changes the length of some
+     * texts, e.g. of U+0130 "&#x130;" (tested 2026-12-30).
+     * <p>
+     * Every character is converted on its own with the rule of
+     * {@link String#equalsIgnoreCase(String)}: the lower case of its upper
+     * case. So the three forms of the Greek sigma are equal, too.
+     *
+     * @param text - text to convert
+     * @return text in lower case with the same length
+     */
+    public static String toLowerCaseSameLength(String text) {
+
+        StringBuilder lowerCase = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            lowerCase.append(Character.toLowerCase(Character.toUpperCase(text.charAt(i))));
+        }
+
+        return lowerCase.toString();
     }
 }
