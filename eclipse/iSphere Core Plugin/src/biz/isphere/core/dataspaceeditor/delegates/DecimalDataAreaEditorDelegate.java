@@ -34,6 +34,7 @@ import org.eclipse.ui.actions.ActionFactory;
 import biz.isphere.base.internal.ClipboardHelper;
 import biz.isphere.base.internal.StringHelper;
 import biz.isphere.core.Messages;
+import biz.isphere.core.dataspace.DecimalDataAreaValue;
 import biz.isphere.core.dataspaceeditor.AbstractDataSpaceEditor;
 import biz.isphere.core.dataspaceeditor.StatusLine;
 import biz.isphere.core.internal.Validator;
@@ -97,7 +98,7 @@ public class DecimalDataAreaEditorDelegate extends AbstractDataSpaceEditorDelega
         validator = Validator.getDecimalInstance(getWrappedDataSpace().getLength(), getWrappedDataSpace().getDecimalPositions(), true);
 
         // Set screen value
-        dataAreaText.setText(getWrappedDataSpace().getDecimalValue().toString());
+        dataAreaText.setText(DecimalDataAreaValue.toText(getWrappedDataSpace().getDecimalValue()));
 
         dataAreaText.addKeyListener(new TextControlKeyListener());
 
@@ -120,6 +121,7 @@ public class DecimalDataAreaEditorDelegate extends AbstractDataSpaceEditorDelega
         updateStatusLine();
     }
 
+    @Override
     public void updateActionStatus() {
 
         updateActionStatus(ActionFactory.CUT.getId());
@@ -181,7 +183,16 @@ public class DecimalDataAreaEditorDelegate extends AbstractDataSpaceEditorDelega
             setStatusMessage("");
         }
 
-        Throwable exception = getWrappedDataSpace().setValue(new BigDecimal(dataAreaText.getText()));
+        BigDecimal value;
+        try {
+            value = new BigDecimal(dataAreaText.getText());
+        } catch (NumberFormatException e) {
+            setStatusMessage(Messages.Length_or_number_of_decimal_digits_on_value_not_valid);
+            aMonitor.setCanceled(true);
+            return;
+        }
+
+        Throwable exception = getWrappedDataSpace().setValue(value);
         handleSaveResult(aMonitor, exception);
     }
 
@@ -244,18 +255,22 @@ public class DecimalDataAreaEditorDelegate extends AbstractDataSpaceEditorDelega
         dataAreaText.cut();
     }
 
+    @Override
     public boolean canCopy() {
         return hasSelection();
     }
 
+    @Override
     public void doCopy() {
         dataAreaText.copy();
     }
 
+    @Override
     public boolean canPaste() {
         return ClipboardHelper.hasTextContents();
     }
 
+    @Override
     public void doPaste() {
         dataAreaText.paste();
     }

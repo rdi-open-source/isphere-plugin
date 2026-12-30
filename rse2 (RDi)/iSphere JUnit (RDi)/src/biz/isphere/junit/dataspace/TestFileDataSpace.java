@@ -99,7 +99,7 @@ public class TestFileDataSpace {
         FileDataSpace dataSpace = new FileDataSpace(file);
         assertEquals("*DEC", dataSpace.getDataType()); //$NON-NLS-1$
         assertEquals("5, 2", dataSpace.getLengthAsText()); //$NON-NLS-1$
-        assertEquals(6, dataSpace.getTextLimit());
+        assertEquals("-123.45".length(), dataSpace.getTextLimit()); //$NON-NLS-1$
         assertNull(dataSpace.getCCSIDEncoding());
         assertEquals("12.50", dataSpace.getDecimalValue().toPlainString()); //$NON-NLS-1$
 

@@ -30,6 +30,8 @@ public class Messages extends NLS {
 
     public static String Tooltip_Reset_Column_Size;
 
+    public static String Value_A_does_not_fit_into_B_digits_with_C_decimal_positions;
+
     static {
         // initialize resource bundle
         NLS.initializeMessages(BUNDLE_NAME, Messages.class);

@@ -14,6 +14,7 @@ import com.ibm.as400.access.AS400PackedDecimal;
 import com.ibm.as400.access.CharConverter;
 
 import biz.isphere.core.Messages;
+import biz.isphere.core.dataspace.DecimalDataAreaValue;
 import biz.isphere.core.dataspace.IDataSpace;
 import biz.isphere.core.dataspace.file.DataSpaceFile;
 import biz.isphere.core.internal.RemoteObject;
@@ -90,8 +91,8 @@ public class FileDataSpace implements IDataSpace {
     }
 
     public int getTextLimit() {
-        if (isDecimal() && getDecimalPositions() > 0) {
-            return getLength() + 1;
+        if (isDecimal()) {
+            return DecimalDataAreaValue.getTextLimit(getLength(), getDecimalPositions());
         }
         return getLength();
     }

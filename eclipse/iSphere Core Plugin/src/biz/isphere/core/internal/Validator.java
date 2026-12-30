@@ -322,14 +322,11 @@ public class Validator {
                 }
             }
         } else if (type.equals(TYPE_DEC)) {
-            int maxLength = length;
-            if (precision > 0) {
-                maxLength++;
-            }
-            if (argument.length() > maxLength) {
-                return false;
-            }
-
+            /*
+             * Only the digits count: the sign, the decimal point and the
+             * leading zeros of the integer part are not counted.
+             */
+            boolean hasDigit = false;
             char character;
             for (int idx = 0; idx < argument.length(); idx++) {
                 character = argument.charAt(idx);
@@ -352,18 +349,22 @@ public class Validator {
                         return false;
                     }
                 } else {
+                    hasDigit = true;
                     if (isDecPos) {
                         countDecPos++;
                         if (countDecPos > precision) {
                             return false;
                         }
-                    } else {
+                    } else if (countLength > 0 || character != '0') {
                         countLength++;
                         if (countLength > length - precision) {
                             return false;
                         }
                     }
                 }
+            }
+            if (!hasDigit) {
+                return false;
             }
             if (precision == 0) {
                 try {

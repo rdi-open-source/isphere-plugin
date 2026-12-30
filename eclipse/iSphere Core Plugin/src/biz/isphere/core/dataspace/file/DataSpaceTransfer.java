@@ -23,6 +23,7 @@ import com.ibm.as400.access.ObjectDescription;
 import com.ibm.as400.access.QSYSObjectPathName;
 import com.ibm.as400.access.UserSpace;
 
+import biz.isphere.core.dataspace.DecimalDataAreaValue;
 import biz.isphere.core.dataspaceeditor.QWCRDTAA;
 import biz.isphere.core.internal.ObjectLock;
 import biz.isphere.core.internal.ObjectLockManager;
@@ -374,23 +375,24 @@ public class DataSpaceTransfer {
         }
 
         /*
-         * jt400 creates data areas with command CRTDTAARA without doubling the
-         * apostrophes of the text, whereas user spaces are created with an API
-         * (tested 2026-12-29: CPD0020 for text "Kunde's Daten").
+         * jt400 creates *CHAR and *LGL data areas with command CRTDTAARA
+         * without doubling the apostrophes of the text, whereas user spaces are
+         * created with an API (tested 2026-12-29: CPD0020 for text "Kunde's
+         * Daten"). DecimalDataAreaValue doubles them itself.
          */
-        text = text.replace("'", "''"); //$NON-NLS-1$ //$NON-NLS-2$
+        String jt400Text = text.replace("'", "''"); //$NON-NLS-1$ //$NON-NLS-2$
 
         String dataAreaType = content.getDataAreaType();
         if (DataSpaceFile.DATA_AREA_CHARACTER.equals(dataAreaType)) {
             CharacterDataArea dataArea = new CharacterDataArea(system, path);
-            dataArea.create(bytes.length, " ", text, AUTHORITY); //$NON-NLS-1$
+            dataArea.create(bytes.length, " ", jt400Text, AUTHORITY); //$NON-NLS-1$
             dataArea.write(bytes, 0, 0, bytes.length);
         } else if (DataSpaceFile.DATA_AREA_DECIMAL.equals(dataAreaType)) {
-            DecimalDataArea dataArea = new DecimalDataArea(system, path);
-            dataArea.create(content.getLength(), content.getDecimalPositions(), toDecimal(content), text, AUTHORITY);
+            DecimalDataAreaValue.create(system, target.getLibrary(), target.getName(), content.getLength(), content.getDecimalPositions(),
+                toDecimal(content), text, AUTHORITY);
         } else {
             LogicalDataArea dataArea = new LogicalDataArea(system, path);
-            dataArea.create(bytes[0] == DataSpaceFile.LOGICAL_TRUE, text, AUTHORITY);
+            dataArea.create(bytes[0] == DataSpaceFile.LOGICAL_TRUE, jt400Text, AUTHORITY);
         }
     }
 
@@ -405,7 +407,7 @@ public class DataSpaceTransfer {
             if (DataSpaceFile.DATA_AREA_CHARACTER.equals(dataAreaType)) {
                 new CharacterDataArea(system, path).write(bytes, 0, 0, bytes.length);
             } else if (DataSpaceFile.DATA_AREA_DECIMAL.equals(dataAreaType)) {
-                new DecimalDataArea(system, path).write(toDecimal(content));
+                DecimalDataAreaValue.write(system, target.getLibrary(), target.getName(), toDecimal(content));
             } else {
                 new LogicalDataArea(system, path).write(bytes[0] == DataSpaceFile.LOGICAL_TRUE);
             }

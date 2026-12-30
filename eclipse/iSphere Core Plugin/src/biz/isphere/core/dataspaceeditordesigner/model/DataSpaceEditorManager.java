@@ -572,7 +572,7 @@ public final class DataSpaceEditorManager {
                 ((Text)control).setText(longValue.toString());
             } else if (widget instanceof DDecimal) {
                 BigDecimal decimalValue = value.getDecimal(widget.getOffset(), widget.getLength(), ((DDecimal)widget).getFraction());
-                ((Text)control).setText(decimalValue.toString());
+                ((Text)control).setText(decimalValue.toPlainString());
             }
 
         } catch (Throwable e) {

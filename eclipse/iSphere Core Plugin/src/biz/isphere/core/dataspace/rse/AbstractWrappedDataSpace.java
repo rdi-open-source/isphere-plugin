@@ -22,6 +22,7 @@ import biz.isphere.base.internal.BigDecimalHelper;
 import biz.isphere.base.internal.StringHelper;
 import biz.isphere.core.ISpherePlugin;
 import biz.isphere.core.Messages;
+import biz.isphere.core.dataspace.DecimalDataAreaValue;
 import biz.isphere.core.dataspace.IDataSpace;
 import biz.isphere.core.dataspaceeditor.QWCRDTAA;
 import biz.isphere.core.internal.ISeries;
@@ -97,8 +98,8 @@ public abstract class AbstractWrappedDataSpace implements IDataSpace {
     }
 
     public int getTextLimit() {
-        if (DECIMAL.equals(getDataType()) && getDecimalPositions() > 0) {
-            return getLength() + 1;
+        if (DECIMAL.equals(getDataType())) {
+            return DecimalDataAreaValue.getTextLimit(getLength(), getDecimalPositions());
         }
         return getLength();
     }
@@ -274,7 +275,7 @@ public abstract class AbstractWrappedDataSpace implements IDataSpace {
         }
 
         try {
-            ((DecimalDataArea)getOrLoadDataSpace()).write(aValue);
+            DecimalDataAreaValue.write(as400, getLibrary(), getName(), aValue);
             return null;
         } catch (Throwable e) {
             return handleSaveError("Failed to save decimal data area value.", e); //$NON-NLS-1$
