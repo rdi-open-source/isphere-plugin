@@ -59,7 +59,11 @@
 	<p>The status bar at the bottom of the editor shows the cursor
 		position and if the editor is in "Insert" or "Overwrite" mode. Toggle
 		with the &quot;Insert&quot; key. The &quot;Enter&quot; and
-		&quot;Tab&quot; keys insert nothing.
+		&quot;Tab&quot; keys insert nothing. Positions count from 1, like the
+		columns of the ruler and the start position of a substring at
+		CHGDTAARA, and a selection shows its first and last position; the
+		&quot;Offset&quot; column counts the characters before the line, like
+		DSPDTAARA.
 	<p>
 		A *CHAR data area, whose content contains hexadecimal zeros or line
 		breaks (NUL, LF or CR in the CCSID of the data area), opens in the hex

@@ -184,8 +184,20 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
         super.firePropertyChange(propertyId);
     }
 
+    /**
+     * Lets the delegate save the content. When the content cannot be changed
+     * (see {@link #isContentEditable()}), nothing is saved and the monitor is
+     * canceled.
+     *
+     * @param aMonitor - progress monitor
+     */
     @Override
     public void doSave(IProgressMonitor aMonitor) {
+
+        if (!isContentEditable()) {
+            aMonitor.setCanceled(true);
+            return;
+        }
 
         editorDelegate.doSave(aMonitor);
     }
@@ -435,12 +447,24 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
         return editorDelegate.canGoTo();
     }
 
+    /**
+     * Lets the delegate cut the selection, only when the content can be changed
+     * (see {@link #isContentEditable()}).
+     */
     public void doCut() {
-        editorDelegate.doCut();
+        if (isContentEditable()) {
+            editorDelegate.doCut();
+        }
     }
 
+    /**
+     * Returns whether the selection can be cut: only when the content can be
+     * changed (see {@link #isContentEditable()}).
+     *
+     * @return <code>true</code>, if the selection can be cut
+     */
     public boolean canCut() {
-        return editorDelegate.canCut();
+        return isContentEditable() && editorDelegate.canCut();
     }
 
     public void doCopy() {
@@ -451,20 +475,45 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
         return editorDelegate.canCopy();
     }
 
+    /**
+     * Lets the delegate paste the clipboard, only when the content can be
+     * changed (see {@link #isContentEditable()}).
+     */
     public void doPaste() {
-        editorDelegate.doPaste();
+        if (isContentEditable()) {
+            editorDelegate.doPaste();
+        }
     }
 
+    /**
+     * Returns whether the clipboard can be pasted: only when the content can be
+     * changed (see {@link #isContentEditable()}). Otherwise the clipboard is
+     * not checked.
+     *
+     * @return <code>true</code>, if the clipboard can be pasted
+     */
     public boolean canPaste() {
-        return editorDelegate.canPaste();
+        return isContentEditable() && editorDelegate.canPaste();
     }
 
+    /**
+     * Lets the delegate delete the selection, only when the content can be
+     * changed (see {@link #isContentEditable()}).
+     */
     public void doDelete() {
-        editorDelegate.doDelete();
+        if (isContentEditable()) {
+            editorDelegate.doDelete();
+        }
     }
 
+    /**
+     * Returns whether the selection can be deleted: only when the content can
+     * be changed (see {@link #isContentEditable()}).
+     *
+     * @return <code>true</code>, if the selection can be deleted
+     */
     public boolean canDelete() {
-        return editorDelegate.canDelete();
+        return isContentEditable() && editorDelegate.canDelete();
     }
 
     public void doSelectAll() {
@@ -550,23 +599,27 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
     }
 
     /**
-     * Returns whether this target can be modified.
-     * 
+     * Returns whether this target can be modified: only when the content can be
+     * changed (see {@link #isContentEditable()}).
+     *
      * @return <code>true</code> if target can be modified
      * @see IFindReplaceTarget
      */
     public boolean isEditable() {
-        return editorDelegate.isEditable();
+        return isContentEditable() && editorDelegate.isEditable();
     }
 
     /**
      * Replaces the currently selected range of characters with the given text.
-     * This target must be editable. Otherwise nothing happens.
-     * 
+     * This target must be editable. Otherwise nothing happens, also when the
+     * content cannot be changed (see {@link #isContentEditable()}).
+     *
      * @param aText - the substitution text
      * @see IFindReplaceTarget
      */
     public void replaceSelection(String aText) {
-        editorDelegate.replaceSelection(aText);
+        if (isContentEditable()) {
+            editorDelegate.replaceSelection(aText);
+        }
     }
 }

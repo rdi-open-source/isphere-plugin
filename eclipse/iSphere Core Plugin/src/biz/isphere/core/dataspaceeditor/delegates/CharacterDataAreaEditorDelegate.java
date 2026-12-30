@@ -207,7 +207,9 @@ public class CharacterDataAreaEditorDelegate extends AbstractDataSpaceEditorDele
             statusMessage = null;
             if (dataAreaText != null) {
                 if (dataAreaText.isSelected()) {
-                    statusLine.setSelection(dataAreaText.getSelection(), (byte)0);
+                    // Positions count from 1, like the cursor and the ruler.
+                    Point selection = dataAreaText.getSelection();
+                    statusLine.setSelection(new Point(selection.x + 1, selection.y + 1), (byte)0);
                 } else {
                     statusLine.setPosition(dataAreaText.getCaretPosition(), (byte)0);
                 }
