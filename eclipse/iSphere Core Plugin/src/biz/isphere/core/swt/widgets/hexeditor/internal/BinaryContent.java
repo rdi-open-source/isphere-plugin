@@ -342,15 +342,15 @@ public final class BinaryContent {
     }
 
     private long bitsToBytes(long bits) {
-        
+
         long bytes = bits / 8;
         if (bits % 8 > 0) {
             bytes++;
         }
-        
+
         return bytes;
     }
-    
+
     private boolean isPositionOrLengthOutOfRange(long position, long length) {
         return isPositionOutOfRange(position) || isLengthOutOfRange(position, length);
     }
@@ -466,11 +466,19 @@ public final class BinaryContent {
     }
 
     private int fillWithChanges(ByteBuffer dst, long position) {
+        return fillWithChanges(dst, position, Integer.MAX_VALUE);
+    }
+
+    /**
+     * Copies at most maxLength pending changes, so that an overwrite does not
+     * copy changes, that belong to the next range.
+     */
+    private int fillWithChanges(ByteBuffer dst, long position, int maxLength) {
         long relativePosition = position - myChangesPosition;
         int changesSize = myChanges.size();
         if (relativePosition < 0L || relativePosition >= changesSize) return 0;
 
-        int remaining = dst.remaining();
+        int remaining = Math.min(dst.remaining(), maxLength);
         int i = (int)relativePosition;
         for (; remaining > 0 && i < changesSize; ++i, --remaining) {
             dst.put((myChanges.get(i)).byteValue());
@@ -480,7 +488,7 @@ public final class BinaryContent {
     }
 
     private int fillWithPartOfRange(ByteBuffer dst, Range sourceRange, long overlapBytes, int maxCopyLength) throws IOException {
-        
+
         int dstInitialPosition = dst.position();
         if (sourceRange.data instanceof ByteBuffer) {
             ByteBuffer src = (ByteBuffer)sourceRange.data;
@@ -521,7 +529,18 @@ public final class BinaryContent {
         long changesPosition = positionSoFar;
         if (myChanges != null && positionSoFar >= myChangesPosition && positionSoFar < myChangesPosition + myChanges.size()
             && overlapBytes < sourceRange.length) {
-            changesAdded = fillWithChanges(dst, positionSoFar);
+            /*
+             * Pending changes of an overwrite can span the end of the range,
+             * e.g. after an overwrite ran over an earlier change. Only the
+             * changes, that overwrite bytes of this range, are copied here; the
+             * next range copies the rest. Otherwise overlapBytes exceeds the
+             * length of the range ("newPosition > limit").
+             */
+            int maxLength = Integer.MAX_VALUE;
+            if (!myChangesInserted) {
+                maxLength = (int)Math.min(sourceRange.length - overlapBytes, Integer.MAX_VALUE);
+            }
+            changesAdded = fillWithChanges(dst, positionSoFar, maxLength);
             if (myChangesInserted)
                 positionSoFar += changesAdded;
             else
@@ -707,10 +726,12 @@ public final class BinaryContent {
                 ByteBuffer data = (ByteBuffer)value;
                 data.limit(data.capacity());
                 data.position((int)range.dataOffset);
-                result = data.get((int)(position - range.position)) & 0x0ff;
+                // absolute get(): add the data offset of the range
+                result = data.get((int)(range.dataOffset + position - range.position)) & 0x0ff;
             } else if (value instanceof RandomAccessFile) {
                 RandomAccessFile randomFile = (RandomAccessFile)value;
-                randomFile.seek(position);
+                // offset in the file, not position in the content
+                randomFile.seek(range.dataOffset + position - range.position);
                 result = randomFile.read();
             }
         }
