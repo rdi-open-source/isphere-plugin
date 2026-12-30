@@ -249,8 +249,8 @@ final class BinaryContentActionHistory {
      */
     public void eventPreModify(Integer type, long position, boolean isSingle) {
         if (type != myCurrentActionType || !isSingle || System.currentTimeMillis() - myPreviousTime > MERGE_TIME
-            || (type == TYPE_INSERT || type == TYPE_OVERWRITE) && actionExclusiveEnd() != position || type == TYPE_DELETE
-            && actionPosition() != position && actionPosition() - 1L != position) {
+            || (type == TYPE_INSERT || type == TYPE_OVERWRITE) && actionExclusiveEnd() != position
+            || type == TYPE_DELETE && actionPosition() != position && actionPosition() - 1L != position) {
             startAction(type, isSingle);
         } else {
             isBackspace = actionPosition() > position;
@@ -300,7 +300,16 @@ final class BinaryContentActionHistory {
 
     private void mergeRange(Range range) {
         if (myLastActionRange == null || myLastActionRange.data != range.data) {
-            newRangeToCurrentAction();
+            /*
+             * An overwrite keeps its pending changes until the action ends,
+             * also when the overwritten bytes come from another range now.
+             * Committing them here would add the bytes typed so far to the lost
+             * ranges and leave the entry with only the first part of the new
+             * bytes as overwriting range, so that redo restored only that part.
+             */
+            if (myCurrentActionType != TYPE_OVERWRITE) {
+                newRangeToCurrentAction();
+            }
             addRangeToCurrentAction(range);
         } else {
             if (myLastActionRange.compareTo(range) > 0) {

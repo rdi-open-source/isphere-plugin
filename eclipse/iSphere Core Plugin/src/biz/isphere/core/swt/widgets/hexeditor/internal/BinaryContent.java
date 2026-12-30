@@ -984,7 +984,9 @@ public final class BinaryContent {
      * When action history is on, considers the special case of user generated
      * input(in hex) from a keyboard, in which nibbles are input in different
      * calls to this method: the lower nibble input is not considered in action
-     * history so undoing/redoing takes effect on the whole byte.
+     * history, while the change of the upper nibble is pending, so
+     * undoing/redoing takes effect on the whole byte. After undo or after
+     * copying a large selection the lower nibble is an action of its own.
      * <P>
      * 
      * @param source byte, interesting bits are to the right
@@ -1000,7 +1002,13 @@ public final class BinaryContent {
 
         dirty = true;
         if (actions != null) {
-            if (lastUpperNibblePosition == position && offset == 4 && length == 4) {
+            /*
+             * The lower nibble belongs to the action of the upper nibble only
+             * while that action is open. Undo and copying a large selection
+             * commit the pending changes; then the lower nibble is an action of
+             * its own, as it would not be recorded otherwise.
+             */
+            if (lastUpperNibblePosition == position && offset == 4 && length == 4 && isPendingChange(position)) {
                 actionsOn(false);
             } else {
                 actions.eventPreModify(BinaryContentActionHistory.TYPE_OVERWRITE, position, true);
@@ -1079,9 +1087,20 @@ public final class BinaryContent {
 
         if (actions != null) {
             actions.addRangeToCurrentAction(newRange.clone());
+            // A block overwrite is an action of its own, like a block insert:
+            // keys typed at its end must not become part of it.
+            actions.endAction();
         }
 
         notifyModifyListeners(newRange.position, newRange.length);
+    }
+
+    /**
+     * Tells whether the byte at the given position is a pending change, e.g.
+     * after its upper nibble has just been typed.
+     */
+    private boolean isPendingChange(long position) {
+        return myChanges != null && position >= myChangesPosition && position < myChangesPosition + myChanges.size();
     }
 
     private void overwriteRange(Range aRange) {
