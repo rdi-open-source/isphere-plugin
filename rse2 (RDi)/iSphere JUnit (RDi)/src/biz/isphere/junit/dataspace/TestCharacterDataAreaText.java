@@ -13,6 +13,8 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import com.ibm.as400.access.CharConverter;
+
 import biz.isphere.core.dataspace.file.DataSpaceFile;
 import biz.isphere.core.dataspaceeditor.CharacterDataAreaText;
 import biz.isphere.core.dataspacefileeditor.FileDataSpace;
@@ -66,6 +68,58 @@ public class TestCharacterDataAreaText {
         assertTrue(needsHexEditor(819, (byte)0x0A));
         assertTrue(needsHexEditor(819, (byte)0x0D));
         assertFalse(needsHexEditor(819, (byte)0x09));
+    }
+
+    @Test
+    public void testOneCharacterPerByteStaysInTextField() {
+        assertFalse(CharacterDataAreaText.needsHexEditor("HELLO WORLD", 11)); //$NON-NLS-1$
+        assertFalse(CharacterDataAreaText.needsHexEditor("", 0)); //$NON-NLS-1$
+        assertFalse(CharacterDataAreaText.needsHexEditor(null, 10));
+    }
+
+    @Test
+    public void testControlCharactersWithOneCharacterPerByte() {
+        assertTrue(CharacterDataAreaText.needsHexEditor("HEL\u0000LO", 6)); //$NON-NLS-1$
+        assertTrue(CharacterDataAreaText.needsHexEditor("LINE1\nLINE2", 11)); //$NON-NLS-1$
+        assertTrue(CharacterDataAreaText.needsHexEditor("LINE1\rLINE2", 11)); //$NON-NLS-1$
+    }
+
+    @Test
+    public void testFileWithSingleByteCharacters() throws Exception {
+        // CCSID 273: umlauts and sharp s need one byte each
+        assertFalse(needsHexEditor(273, "\u00c4\u00d6\u00dc\u00e4\u00f6\u00fc\u00df  ")); //$NON-NLS-1$
+    }
+
+    @Test
+    public void testFileWithDbcsCharacters() throws Exception {
+        // CCSID 5035: SO + 2 DBCS characters + SI + 4 SBCS characters = 10
+        // bytes, 6 characters
+        assertTrue(needsHexEditor(5035, "\u65e5\u672cABCD")); //$NON-NLS-1$
+    }
+
+    @Test
+    public void testFileWithUtf8Characters() throws Exception {
+        // CCSID 1208: umlauts need two bytes each
+        assertTrue(needsHexEditor(1208, "\u00e4\u00f6\u00fc")); //$NON-NLS-1$
+    }
+
+    @Test
+    public void testFileWithUtf16Characters() throws Exception {
+        // CCSID 1200: every character needs two bytes
+        assertTrue(needsHexEditor(1200, "ABCD")); //$NON-NLS-1$
+    }
+
+    private boolean needsHexEditor(int ccsid, String text) throws Exception {
+
+        DataSpaceFile file = new DataSpaceFile();
+        file.setCcsid(ccsid);
+        file.setObjectType(DataSpaceFile.TYPE_DATA_AREA);
+        file.setDataAreaType(DataSpaceFile.DATA_AREA_CHARACTER);
+        file.setBytes(new CharConverter(ccsid).stringToByteArray(text));
+
+        FileDataSpace dataSpace = new FileDataSpace(file);
+
+        return CharacterDataAreaText.needsHexEditor(dataSpace.getStringValue(), dataSpace.getLength());
     }
 
     private boolean needsHexEditor(int ccsid, byte controlByte) {

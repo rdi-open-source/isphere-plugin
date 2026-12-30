@@ -2072,6 +2072,7 @@ public class Messages extends NLS {
     public static String DataSpaceFile_Cannot_export_to_open_file;
     public static String DataSpaceFile_Error_A_B;
     public static String DataSpaceEditor_Content_shown_in_hex_editor;
+    public static String DataSpaceEditor_Multi_byte_content_shown_in_hex_editor;
     // Data space PC files (end)
 
     static {

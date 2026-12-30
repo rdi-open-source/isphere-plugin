@@ -104,9 +104,22 @@ public class DataAreaText {
         return textControl.getLayoutData();
     }
 
+    /**
+     * Sets the length of the data area. The limit of the native text control is
+     * exactly the length of the text on the screen, so that the control cannot
+     * add a character by itself.
+     *
+     * @param aLimit - length of the data area
+     */
     public void setTextLimit(int aLimit) {
         maxLength = aLimit;
-        int maxLengthWithCR = getNumberOfCompleteRows() * lineLengthIcludingCR + getNumberOfRemainingChars() + EOL_CHAR.length();
+        int maxLengthWithCR;
+        if (getNumberOfRemainingChars() == 0) {
+            // no line break after the last row
+            maxLengthWithCR = getNumberOfCompleteRows() * lineLengthIcludingCR - CRLF.length() + EOL_CHAR.length();
+        } else {
+            maxLengthWithCR = getNumberOfCompleteRows() * lineLengthIcludingCR + getNumberOfRemainingChars() + EOL_CHAR.length();
+        }
         textControl.setTextLimit(maxLengthWithCR);
     }
 
@@ -133,21 +146,19 @@ public class DataAreaText {
      */
     public void setSelection(int aStart, int anEnd) {
 
-        int numCRLF = 0;
-        int i = aStart;
-        while (aStart % lineLength != 0 && i < anEnd) {
-            if (i % lineLength == 0) {
-                numCRLF++;
-            }
-            i++;
-        }
-
         int start = aStart + (aStart / lineLength) * CRLF.length();
         if (start > textControl.getTextLimit()) {
             start = textControl.getTextLimit() - 1;
         }
-        int length = (anEnd - aStart) + numCRLF * CRLF.length();
-        textControl.setSelection(start, start + length);
+
+        // The end of a selection is the end of its last row, not the start of
+        // the next one. Without a selection the end is the (limited) start.
+        int end = start;
+        if (anEnd > aStart) {
+            end = anEnd + ((anEnd - 1) / lineLength) * CRLF.length();
+        }
+
+        textControl.setSelection(start, end);
     }
 
     /**
@@ -165,11 +176,14 @@ public class DataAreaText {
      * 
      * @param aSelection - text range to be replaced
      * @param aNewText - text that replaces the specified text range
+     * @return <code>true</code>, if the text has been replaced, else
+     *         <code>false</code>, e.g. when the data area has not enough space
+     *         for a longer text
      */
-    public void replaceTextRange(Point aSelection, String aNewText) {
+    public boolean replaceTextRange(Point aSelection, String aNewText) {
         int start = aSelection.x;
         int length = aSelection.y;
-        performReplaceTextRange(start, length, replaceCRLF(aNewText));
+        return performReplaceTextRange(start, length, replaceCRLF(aNewText));
     }
 
     /**
@@ -262,10 +276,6 @@ public class DataAreaText {
     public void paste() {
 
         String text = ClipboardHelper.getText();
-        if (!hasEnoughSpace(getText(), getSelectedLength(getSelection()), text.length())) {
-            return;
-        }
-
         Point selection = getSelection();
         performReplaceTextRange(selection.x, selection.y - selection.x, text);
     }
@@ -274,6 +284,10 @@ public class DataAreaText {
 
         Point selection = getSelection();
         if (selection.x == selection.y) {
+            if (selection.x >= maxLength) {
+                // cursor behind the last character
+                return;
+            }
             deleteSelection(selection.x, selection.x + 1);
         } else {
             deleteSelection(selection.x, selection.y);
@@ -422,24 +436,33 @@ public class DataAreaText {
         performReplaceTextRange(selection.x, length, Character.toString(character));
     }
 
-    private void performReplaceTextRange(int aStart, int aLength, String aNewText) {
+    /**
+     * Replaces a text range. A longer text moves the rest of the text to the
+     * right, in insert and in overwrite mode. It is refused with a message, if
+     * that would drop characters other than blanks at the end.
+     *
+     * @return <code>true</code>, if the text has been replaced
+     */
+    private boolean performReplaceTextRange(int aStart, int aLength, String aNewText) {
 
         String text = getText();
 
-        if (isInsertMode) {
-            if (!hasEnoughSpace(text, aLength, aNewText.length())) {
+        if (aNewText.length() > aLength) {
+            if (!hasEnoughSpace(text, aStart, aLength, aNewText.length())) {
                 fireStatusChangedEvent(Messages.Not_enough_space_to_insert_text);
-                return;
+                return false;
             }
         }
 
         if (aStart >= text.length()) {
-            return;
+            return false;
         }
 
         text = delete(text, aStart, aStart + aLength);
         text = insert(text, aStart, aNewText);
         updateSelection(text, aStart + aNewText.length());
+
+        return true;
     }
 
     private void deleteSelection(int aStart, int anEnd) {
@@ -474,11 +497,29 @@ public class DataAreaText {
         return text;
     }
 
-    private boolean hasEnoughSpace(String text, int aLength, int aNewLengh) {
-        if (StringHelper.trimR(text).length() - aLength + aNewLengh <= maxLength) {
+    /**
+     * Returns whether a text range can be replaced with a text of the specified
+     * length without dropping characters at the end, that are not blanks. Only
+     * blanks count as free space, not tabs or other white space characters.
+     */
+    private boolean hasEnoughSpace(String text, int aStart, int aLength, int aNewLength) {
+        String rest = text.substring(Math.min(aStart + aLength, text.length()));
+        if (aStart + aNewLength + getLengthWithoutTrailingBlanks(rest) <= maxLength) {
             return true;
         }
         return false;
+    }
+
+    private int getLengthWithoutTrailingBlanks(String text) {
+        int length = text.length();
+        while (length > 0 && text.charAt(length - 1) == ' ') {
+            length--;
+        }
+        return length;
+    }
+
+    private boolean isPrintable(char aCharacter) {
+        return aCharacter >= ' ' && !Character.isISOControl(aCharacter);
     }
 
     private boolean isControlKey(KeyEvent anEvent) {
@@ -487,6 +528,10 @@ public class DataAreaText {
 
     private boolean isShiftKey(KeyEvent anEvent) {
         return (anEvent.stateMask & SWT.SHIFT) == SWT.SHIFT;
+    }
+
+    private boolean isAltKey(KeyEvent anEvent) {
+        return (anEvent.stateMask & SWT.ALT) == SWT.ALT;
     }
 
     private void fireStatusChangedEvent(boolean anIsDirty) {
@@ -500,11 +545,7 @@ public class DataAreaText {
     }
 
     private void fireStatusChangedEvent() {
-        int count = textControl.getSelectionCount();
-        int start = getCaretPosition();
-        int end = start + count;
-        StatusChangedEvent event = new StatusChangedEvent(textControl, textControl.getTopIndex(), start, end, getCaretRow(), getCaretColumn(),
-            isInsertMode, isDirty);
+        StatusChangedEvent event = createStatusChangedEvent();
         if (lastStatusChangedEvent == null || !lastStatusChangedEvent.equals(event)) {
             fireStatusChangedEvent(event);
             lastStatusChangedEvent = event;
@@ -512,16 +553,19 @@ public class DataAreaText {
     }
 
     private void fireStatusChangedEvent(String aMessage) {
+        StatusChangedEvent event = createStatusChangedEvent();
+        event.message = aMessage;
+        fireStatusChangedEvent(event);
+        // Remember the status without the message, so that the message stays
+        // until the status changes, e.g. after the key is released.
+        lastStatusChangedEvent = createStatusChangedEvent();
+    }
+
+    private StatusChangedEvent createStatusChangedEvent() {
         int count = textControl.getSelectionCount();
         int start = getCaretPosition();
         int end = start + count;
-        StatusChangedEvent event = new StatusChangedEvent(textControl, textControl.getTopIndex(), start, end, getCaretRow(), getCaretColumn(),
-            isInsertMode, isDirty);
-        event.message = aMessage;
-        if (lastStatusChangedEvent == null || !lastStatusChangedEvent.equals(event)) {
-            fireStatusChangedEvent(event);
-            lastStatusChangedEvent = event;
-        }
+        return new StatusChangedEvent(textControl, textControl.getTopIndex(), start, end, getCaretRow(), getCaretColumn(), isInsertMode, isDirty);
     }
 
     private void fireStatusChangedEvent(StatusChangedEvent anEvent) {
@@ -598,12 +642,19 @@ public class DataAreaText {
                 performBackspace();
                 anEvent.doit = false;
 
-            } else if (StringHelper.isAsciiPrintable(anEvent.character)) {
-                // typed character
-                if (isInsertMode) {
-                    performInsert(anEvent.character);
-                } else {
-                    performOverwrite(anEvent.character);
+            } else if (anEvent.character == '\r' || anEvent.character == '\n' || anEvent.character == '\t') {
+                // ENTER, TAB: insert nothing
+                anEvent.doit = false;
+
+            } else if (isPrintable(anEvent.character)) {
+                // typed character, also non-ASCII, e.g. umlauts, AltGr and
+                // dead key characters, but not CTRL+key (AltGr is CTRL+ALT)
+                if (!isControlKey(anEvent) || isAltKey(anEvent)) {
+                    if (isInsertMode) {
+                        performInsert(anEvent.character);
+                    } else {
+                        performOverwrite(anEvent.character);
+                    }
                 }
                 anEvent.doit = false;
             }

@@ -162,6 +162,7 @@ public class CharacterDataAreaEditorDelegate extends AbstractDataSpaceEditorDele
         statusMessage = message;
     }
 
+    @Override
     public void updateActionStatus() {
 
         updateActionStatus(ActionFactory.CUT.getId());
@@ -259,18 +260,22 @@ public class CharacterDataAreaEditorDelegate extends AbstractDataSpaceEditorDele
         dataAreaText.cut();
     }
 
+    @Override
     public boolean canCopy() {
         return hasSelection();
     }
 
+    @Override
     public void doCopy() {
         dataAreaText.copy();
     }
 
+    @Override
     public boolean canPaste() {
         return ClipboardHelper.hasTextContents();
     }
 
+    @Override
     public void doPaste() {
         dataAreaText.paste();
     }
@@ -368,16 +373,8 @@ public class CharacterDataAreaEditorDelegate extends AbstractDataSpaceEditorDele
                 text = text.toLowerCase();
             }
             index = text.indexOf(findRegEx, offset);
-            if (index >= 0) {
-                if (aWholeWord && !(isPrecededByWordBoundary(text, index) && isFollowedByWordBoundary(text, index, aFindString.length()))) {
-                    int newOffset;
-                    if (aSearchForward) {
-                        newOffset = index + aFindString.length();
-                    } else {
-                        newOffset = aWidgetOffset - aFindString.length();
-                    }
-                    return findAndSelect(newOffset, aFindString, aSearchForward, aCaseSensitive, aWholeWord);
-                }
+            while (index >= 0 && aWholeWord && !isWholeWord(text, index, findRegEx.length())) {
+                index = text.indexOf(findRegEx, index + 1);
             }
         }
 
@@ -395,6 +392,10 @@ public class CharacterDataAreaEditorDelegate extends AbstractDataSpaceEditorDele
         }
     }
 
+    private boolean isWholeWord(String text, int offset, int length) {
+        return isPrecededByWordBoundary(text, offset) && isFollowedByWordBoundary(text, offset, length);
+    }
+
     private boolean isPrecededByWordBoundary(String text, int offset) {
         if (offset == 0) {
             return true;
@@ -406,7 +407,7 @@ public class CharacterDataAreaEditorDelegate extends AbstractDataSpaceEditorDele
     }
 
     private boolean isFollowedByWordBoundary(String text, int offset, int length) {
-        if (offset == text.length()) {
+        if (offset + length >= text.length()) {
             return true;
         }
         if (isWordBoundaryChar(text.substring(offset + length, offset + length + 1))) {
@@ -458,10 +459,17 @@ public class CharacterDataAreaEditorDelegate extends AbstractDataSpaceEditorDele
 
     /**
      * {@inheritDoc}
+     * <p>
+     * Throws an {@link IllegalStateException}, if the data area has not enough
+     * space for a longer text. The <i>Find/Replace</i> dialog catches it, so
+     * that <i>Replace All</i> stops at the first refused match and does not
+     * count it as replaced.
      */
     @Override
     public void replaceSelection(String aText) {
-        dataAreaText.replaceTextRange(getSelection(), aText);
+        if (!dataAreaText.replaceTextRange(getSelection(), aText)) {
+            throw new IllegalStateException(Messages.Not_enough_space_to_insert_text);
+        }
     }
 
     /**
@@ -742,6 +750,10 @@ public class CharacterDataAreaEditorDelegate extends AbstractDataSpaceEditorDele
         public void statusChanged(StatusChangedEvent anEvent) {
             if (anEvent.dirty) {
                 setEditorDirty();
+            }
+
+            if (anEvent.message != null) {
+                setStatusMessage(anEvent.message);
             }
 
             updateActionStatus();

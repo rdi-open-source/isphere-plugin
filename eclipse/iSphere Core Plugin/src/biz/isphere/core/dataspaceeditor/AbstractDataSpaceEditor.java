@@ -312,8 +312,9 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
      * <p>
      * If the data area is of an unsupported type, a special
      * {@link UnsupportedDataAreaEditorDelegate} is returned. A character data
-     * area, whose text a text field cannot keep, is shown in the hex editor
-     * (see {@link CharacterDataAreaText}).
+     * area, whose text a text field cannot keep or whose text has not one
+     * character per byte, is shown in the hex editor (see
+     * {@link CharacterDataAreaText}).
      * 
      * @return editor delegate
      */
@@ -344,9 +345,14 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
         if (ISeries.USRSPC.equals(getWrappedDataArea().getObjectType())) {
             return new HexDataSpaceEditorDelegate(this);
         } else if (AbstractWrappedDataSpace.CHARACTER.equals(getWrappedDataArea().getDataType())) {
-            if (CharacterDataAreaText.needsHexEditor(getWrappedDataArea().getStringValue())) {
+            String text = getWrappedDataArea().getStringValue();
+            if (CharacterDataAreaText.needsHexEditor(text, getWrappedDataArea().getLength())) {
                 HexDataSpaceEditorDelegate hexEditorDelegate = new HexDataSpaceEditorDelegate(this);
-                hexEditorDelegate.setHintMessage(Messages.DataSpaceEditor_Content_shown_in_hex_editor);
+                if (CharacterDataAreaText.needsHexEditor(text)) {
+                    hexEditorDelegate.setHintMessage(Messages.DataSpaceEditor_Content_shown_in_hex_editor);
+                } else {
+                    hexEditorDelegate.setHintMessage(Messages.DataSpaceEditor_Multi_byte_content_shown_in_hex_editor);
+                }
                 return hexEditorDelegate;
             }
             return new CharacterDataAreaEditorDelegate(this);

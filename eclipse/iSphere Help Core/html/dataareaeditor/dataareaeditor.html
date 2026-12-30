@@ -58,12 +58,15 @@
 		<img src="assets/dataareaeditor_char.png" align="middle"> <br>
 	<p>The status bar at the bottom of the editor shows the cursor
 		position and if the editor is in "Insert" or "Overwrite" mode. Toggle
-		with the &quot;Insert&quot; key.
+		with the &quot;Insert&quot; key. The &quot;Enter&quot; and
+		&quot;Tab&quot; keys insert nothing.
 	<p>
 		A *CHAR data area, whose content contains hexadecimal zeros or line
 		breaks (NUL, LF or CR in the CCSID of the data area), opens in the hex
-		editor, because a text field cannot keep these characters. The status
-		bar says so. The hex editor shows and saves all bytes unchanged. It
+		editor, because a text field cannot keep these characters. So does a
+		*CHAR data area, whose characters need more than one byte (DBCS, UTF-8
+		or UTF-16), because the text field needs one character per byte. The
+		status bar says so. The hex editor shows and saves all bytes unchanged. It
 		overwrites only: the &quot;Insert&quot; key does not toggle, and the
 		length of the data area stays the same. The hex editor and its search
 		are described at the <a href="../userspaceeditor/userspaceeditor.html"><i>User
@@ -77,6 +80,12 @@
 	<p>
 		<img src="assets/dataareaeditor_search_and_replace.png" align="middle">
 		<br>
+	<p>
+		<i>Replace</i> moves the rest of the text, when the new text is longer
+		than the text found. If the data area has not enough space for it, the
+		status bar shows &quot;Not enough space to insert text.&quot; and
+		nothing changes. <i>Replace All</i> stops at the first match without
+		enough space.
 	<p>
 	<h3>Known Issues</h3>
 	<ul>

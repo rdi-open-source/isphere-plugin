@@ -16,6 +16,10 @@ package biz.isphere.core.dataspaceeditor;
  * {@link biz.isphere.core.dataspaceeditor.delegates.CharacterDataAreaEditorDelegate}
  * loses three characters: it ends at the first U+0000 and removes U+000A and
  * U+000D (tested 2026-12-29). Other control characters, e.g. U+0009, are kept.
+ * <p>
+ * The text field also needs one character per byte, because it keeps the text
+ * at the length of the data area. Text with characters, that need more than one
+ * byte (DBCS, UTF-8 or UTF-16), is shown in the hex editor, too.
  */
 public final class CharacterDataAreaText {
 
@@ -37,5 +41,26 @@ public final class CharacterDataAreaText {
         }
 
         return text.indexOf('\u0000') >= 0 || text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0;
+    }
+
+    /**
+     * Returns whether the text contains a character, that the text field cannot
+     * keep, or whether the text has not one character per byte, so that the
+     * content must be shown in the hex editor.
+     *
+     * @param text - text of the character data area, converted with its CCSID,
+     *        or <code>null</code>
+     * @param byteLength - length of the character data area in bytes
+     * @return <code>true</code>, if {@link #needsHexEditor(String)} is
+     *         <code>true</code> or if the length of the text is not the number
+     *         of bytes
+     */
+    public static boolean needsHexEditor(String text, int byteLength) {
+
+        if (text == null) {
+            return false;
+        }
+
+        return needsHexEditor(text) || text.length() != byteLength;
     }
 }
