@@ -23,7 +23,9 @@ public final class HexEditorCharsets {
 
     /**
      * Returns the description of the encoding in the list, e.g. for
-     * <code>ISO8859_1</code> or <code>Cp1141</code>.
+     * <code>ISO8859_1</code> or <code>Cp1141</code>. Finds also another name of
+     * the same Java character set, e.g. <code>IBM01141</code>, that jt400 of
+     * RDi 9.9 (JTOpen 21.0.7) returns instead of <code>Cp1141</code>.
      *
      * @param charsets - list of character sets
      * @param encoding - Java encoding of the data space
@@ -36,7 +38,34 @@ public final class HexEditorCharsets {
             return null;
         }
 
-        return charsets.getProperty(encoding);
+        String description = charsets.getProperty(encoding);
+        if (description != null) {
+            return description;
+        }
+
+        return findDescriptionOfSameCharset(charsets, encoding);
+    }
+
+    /**
+     * Returns the description of the entry, whose key names the same Java
+     * character set as the encoding. Keys, that the Java runtime does not know,
+     * are skipped.
+     */
+    private static String findDescriptionOfSameCharset(Properties charsets, String encoding) {
+
+        if (!isSupported(encoding)) {
+            return null;
+        }
+
+        Charset charset = Charset.forName(encoding);
+        for (Object key : charsets.keySet()) {
+            String name = (String)key;
+            if (isSupported(name) && charset.equals(Charset.forName(name))) {
+                return charsets.getProperty(name);
+            }
+        }
+
+        return null;
     }
 
     /**

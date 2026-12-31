@@ -18,6 +18,7 @@ import static org.junit.Assert.fail;
 import java.io.File;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.charset.Charset;
 import java.util.Date;
 
 import org.junit.Test;
@@ -43,7 +44,7 @@ public class TestFileDataSpace {
         assertEquals("*CHAR", dataSpace.getDataType()); //$NON-NLS-1$
         assertEquals(10, dataSpace.getLength());
         assertEquals("10", dataSpace.getLengthAsText()); //$NON-NLS-1$
-        assertEquals("Cp273", dataSpace.getCCSIDEncoding()); //$NON-NLS-1$
+        assertCharset("Cp273", dataSpace.getCCSIDEncoding()); //$NON-NLS-1$
 
         assertNull(dataSpace.setValue("Grüße")); //$NON-NLS-1$
         byte[] expected = new byte[10];
@@ -64,7 +65,7 @@ public class TestFileDataSpace {
     @Test
     public void testCharacter1141Euro() throws Throwable {
         FileDataSpace dataSpace = new FileDataSpace(newCharacter(1141, 3));
-        assertEquals("Cp1141", dataSpace.getCCSIDEncoding()); //$NON-NLS-1$
+        assertCharset("Cp1141", dataSpace.getCCSIDEncoding()); //$NON-NLS-1$
         assertNull(dataSpace.setValue("€")); //$NON-NLS-1$
         assertArrayEquals(new byte[] { (byte)0x9F, 0x40, 0x40 }, dataSpace.getBytes());
     }
@@ -82,12 +83,6 @@ public class TestFileDataSpace {
         assertEquals(273, new FileDataSpace(newCharacter(273, 1)).getCharacterDataAreaConverter().getCcsid());
         assertNull(new FileDataSpace(newLogical(DataSpaceFile.LOGICAL_TRUE)).getCharacterDataAreaConverter());
         assertNull(new FileDataSpace(newDecimal(5, 2, new byte[] { 0x01, 0x25, 0x0C })).getCharacterDataAreaConverter());
-    }
-
-    @Test
-    public void testCharacterEncoding37() throws Exception {
-        // the list of CCSIDs of the hex editor uses keys like Cp037
-        assertEquals("Cp037", new FileDataSpace(newCharacter(37, 1)).getCCSIDEncoding()); //$NON-NLS-1$
     }
 
     @Test
@@ -272,6 +267,15 @@ public class TestFileDataSpace {
             file.delete();
             folder.delete();
         }
+    }
+
+    /**
+     * The encoding names the character set of the CCSID, whatever name jt400
+     * uses: <code>Cp273</code> (RDi 9.6/9.8) or <code>IBM273</code> (RDi 9.9,
+     * JTOpen 21.0.7).
+     */
+    private void assertCharset(String expected, String encoding) {
+        assertEquals(encoding, Charset.forName(expected), Charset.forName(encoding));
     }
 
     private void assertExportedUnchanged(DataSpaceFile content, byte[] bytes) throws IOException {
