@@ -594,8 +594,11 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
 
     public void updateActionsStatusAndStatusLine() {
 
-        editorDelegate.updateActionStatus();
+        // The status line first: updateActionStatus() may rebuild the status
+        // line (IActionBars.updateActionBars()), which creates only the fields
+        // that the delegate of this editor shows.
         editorDelegate.updateStatusLine();
+        editorDelegate.updateActionStatus();
     }
 
     /**

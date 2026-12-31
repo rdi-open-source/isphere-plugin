@@ -70,6 +70,11 @@ public class UnsupportedDataAreaEditorDelegate extends AbstractDataSpaceEditorDe
             return;
         }
 
+        statusLine.setShowMode(false);
+        statusLine.setShowPosition(false);
+        statusLine.setShowValue(false);
+        statusLine.setShowMessage(true);
+
         statusLine.setMessage(statusMessage);
         statusMessage = null;
     }
