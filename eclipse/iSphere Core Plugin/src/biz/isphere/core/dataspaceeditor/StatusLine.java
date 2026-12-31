@@ -23,6 +23,7 @@
 
 package biz.isphere.core.dataspaceeditor;
 
+import org.eclipse.jface.action.IStatusLineManager;
 import org.eclipse.jface.action.StatusLineLayoutData;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.CLabel;
@@ -36,11 +37,13 @@ import biz.isphere.core.internal.FontHelper;
 
 /**
  * Status line component of the editor. Displays the current position, the
- * insert/overwrite status and the value at the cursor position.
+ * insert/overwrite status and the value at the cursor position. Messages go
+ * into the message field of the status line manager of the editor, which has
+ * more space than a field of its own.
  */
 public final class StatusLine {
 
-    public static final String STATUS_LINE_ID = "biz.isphere.core.dataspaceeditor.AbstractDataSpaceEditorActionBarContributor.StatusLine";
+    public static final String STATUS_LINE_ID = "biz.isphere.core.dataspaceeditor.AbstractDataSpaceEditorActionBarContributor.StatusLine"; //$NON-NLS-1$
 
     private static final String EQUALITY_SIGN = " = "; //$NON-NLS-1$
     private static final String BINARY_PREFIX = "00000000"; //$NON-NLS-1$
@@ -52,23 +55,33 @@ public final class StatusLine {
     private CLabel modeLabel;
     private CLabel positionLabel;
     private CLabel valueLabel;
-    private CLabel messageLabel;
 
     private int modeWidthHint = -1;
     private int positionWidthHint = -1;
     private int valueWidthHint = -1;
-    private int messageWidthHint = -1;
 
     boolean showMode = true;
     boolean showPosition = true;
     boolean showValue = true;
     boolean showMessage = true;
 
-    private String mode = "";
+    private final IStatusLineManager statusLineManager;
+
+    private String mode = ""; //$NON-NLS-1$
     private long start;
     private long end = -1;
     private byte value;
-    private String message = "";
+    private String message = ""; //$NON-NLS-1$
+
+    /**
+     * Creates the status line component.
+     *
+     * @param statusLineManager - status line manager of the editor, that shows
+     *        the messages
+     */
+    public StatusLine(IStatusLineManager statusLineManager) {
+        this.statusLineManager = statusLineManager;
+    }
 
     public void fill(Composite parent) {
 
@@ -97,12 +110,6 @@ public final class StatusLine {
             valueWidthHint = getWidthHint(valueLabel);
         }
 
-        if (showMessage) {
-            addSeparator(parent);
-            messageLabel = addLabel(parent, 200, messageWidthHint);
-            messageWidthHint = getWidthHint(messageLabel);
-        }
-
         updateControls();
     }
 
@@ -120,11 +127,12 @@ public final class StatusLine {
 
     public void setShowMessage(boolean show) {
         showMessage = show;
+        updateMessage();
     }
 
     public void setMessage(String message) {
         this.message = message;
-        updateControls();
+        updateMessage();
     }
 
     public void setErrorMessage(String message) {
@@ -156,7 +164,7 @@ public final class StatusLine {
      */
     public void setSelection(Point rangeSelection, byte value) {
         if (rangeSelection == null) {
-            throw new IllegalArgumentException("Parameter 'rangeSelection' must not be null.");
+            throw new IllegalArgumentException("Parameter 'rangeSelection' must not be null."); //$NON-NLS-1$
         }
         this.start = rangeSelection.x;
         this.end = rangeSelection.y - 1;
@@ -199,18 +207,19 @@ public final class StatusLine {
         return label;
     }
 
-    private void updateControls() {
-
-        if (isOKForUpdate(messageLabel)) {
-            if (message != null) {
-                messageLabel.setText(message);
-                messageLabel.setToolTipText(message);
-            } else {
-                messageLabel.setText(""); //$NON-NLS-1$
-                messageLabel.setToolTipText(""); //$NON-NLS-1$
-            }
-            messageLabel.setVisible(showMessage);
+    /**
+     * Shows the message in the message field of the status line manager, or
+     * nothing, if the editor shows no message.
+     */
+    private void updateMessage() {
+        if (showMessage) {
+            statusLineManager.setMessage(message);
+        } else {
+            statusLineManager.setMessage(null);
         }
+    }
+
+    private void updateControls() {
 
         if (isOKForUpdate(modeLabel)) {
             modeLabel.setText(mode);

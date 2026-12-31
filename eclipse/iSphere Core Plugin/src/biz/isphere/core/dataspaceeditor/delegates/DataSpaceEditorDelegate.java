@@ -190,9 +190,8 @@ public class DataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate imp
      * Updates the status line. It shows the error, if the value could not be
      * read, otherwise the fields, that cannot show their data, or nothing.
      * <p>
-     * The message field is always shown, because the status line creates its
-     * fields only, when the editor is activated: so a hint, that comes or goes
-     * on saving, shows at once.
+     * The message is always shown: without a hint it is null, which clears the
+     * message field.
      */
     @Override
     public void updateStatusLine() {

@@ -102,11 +102,9 @@ public class LogicalDataAreaEditorDelegate extends AbstractDataSpaceEditorDelega
         statusLine.setShowPosition(false);
         statusLine.setShowValue(false);
         statusLine.setShowMessage(true);
-        
-        if (statusLine != null) {
-            statusLine.setMessage(statusMessage);
-            statusMessage = null;
-        }
+
+        statusLine.setMessage(statusMessage);
+        statusMessage = null;
     }
 
     /**

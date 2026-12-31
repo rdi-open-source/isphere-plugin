@@ -14,18 +14,25 @@ import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Label;
 
+import biz.isphere.core.Messages;
 import biz.isphere.core.dataspace.IDataSpace;
 import biz.isphere.core.dataspaceeditor.AbstractDataSpaceEditor;
 import biz.isphere.core.dataspaceeditor.StatusLine;
 
 /**
- * Fallback editor delegate that is used in case the is a unknown data area
- * type.
+ * Fallback editor delegate, that is used, when the type of the data area is
+ * unknown or when the editor could not lock the object, so that it has no
+ * content. In the latter case the status line shows, why the object could not
+ * be locked.
  */
 public class UnsupportedDataAreaEditorDelegate extends AbstractDataSpaceEditorDelegate {
 
     private Composite editorArea;
 
+    /**
+     * Message of the status line, e.g. why the object could not be locked. It
+     * stays, because it is the only hint of the empty editor.
+     */
     private String statusMessage;
 
     public UnsupportedDataAreaEditorDelegate(AbstractDataSpaceEditor aDataAreaEditor) {
@@ -38,7 +45,7 @@ public class UnsupportedDataAreaEditorDelegate extends AbstractDataSpaceEditorDe
         editorArea = createEditorArea(aParent, 1);
 
         Label info1 = new Label(editorArea, SWT.NONE);
-        info1.setText("Unsupported data area type. Please contact the developer.");
+        info1.setText(Messages.DataSpaceEditor_Unsupported_data_area_type);
 
         IDataSpace dataArea = getWrappedDataSpace();
 
@@ -76,7 +83,6 @@ public class UnsupportedDataAreaEditorDelegate extends AbstractDataSpaceEditorDe
         statusLine.setShowMessage(true);
 
         statusLine.setMessage(statusMessage);
-        statusMessage = null;
     }
 
     /**

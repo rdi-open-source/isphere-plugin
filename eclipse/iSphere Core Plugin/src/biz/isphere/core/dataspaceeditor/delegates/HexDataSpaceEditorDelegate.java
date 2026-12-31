@@ -305,21 +305,19 @@ public class HexDataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate 
         statusLine.setShowValue(true);
         statusLine.setShowMessage(true);
 
-        if (statusLine != null) {
-            if (statusMessage != null) {
-                statusLine.setMessage(statusMessage);
+        if (statusMessage != null) {
+            statusLine.setMessage(statusMessage);
+        } else {
+            statusLine.setMessage(hintMessage);
+        }
+        statusMessage = null;
+        if (dataAreaText != null) {
+            if (dataAreaText.isSelected()) {
+                statusLine.setSelection(dataAreaText.getSelection(), dataAreaText.getActualValue());
             } else {
-                statusLine.setMessage(hintMessage);
+                statusLine.setPosition(dataAreaText.getCaretPosition(), dataAreaText.getActualValue());
             }
-            statusMessage = null;
-            if (dataAreaText != null) {
-                if (dataAreaText.isSelected()) {
-                    statusLine.setSelection(dataAreaText.getSelection(), dataAreaText.getActualValue());
-                } else {
-                    statusLine.setPosition(dataAreaText.getCaretPosition(), dataAreaText.getActualValue());
-                }
-                statusLine.setInsertMode(!dataAreaText.isOverwriteMode());
-            }
+            statusLine.setInsertMode(!dataAreaText.isOverwriteMode());
         }
     }
 

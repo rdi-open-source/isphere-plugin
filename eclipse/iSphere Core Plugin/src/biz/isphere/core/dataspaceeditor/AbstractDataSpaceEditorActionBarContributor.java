@@ -44,7 +44,7 @@ public abstract class AbstractDataSpaceEditorActionBarContributor extends Editor
     @Override
     public void contributeToStatusLine(IStatusLineManager statusLineManager) {
 
-        statusLineContribution = new StatusLineContributionItem(getStatusLineId());
+        statusLineContribution = new StatusLineContributionItem(getStatusLineId(), statusLineManager);
         statusLineManager.add(statusLineContribution);
     }
 
@@ -83,6 +83,12 @@ public abstract class AbstractDataSpaceEditorActionBarContributor extends Editor
 
         if (!haveGlobalActions) {
             registerGlobalActions(editorPart);
+        }
+
+        // Only the active editor writes into the status line, that all editors
+        // of this type share, e.g. not an editor saved by "Save All".
+        if (activeEditorPart != null && activeEditorPart != editorPart) {
+            activeEditorPart.setStatusLine(null);
         }
 
         activeEditorPart = (AbstractDataSpaceEditor)editorPart;

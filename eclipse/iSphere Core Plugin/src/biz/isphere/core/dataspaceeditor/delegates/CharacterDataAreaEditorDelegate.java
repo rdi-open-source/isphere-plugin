@@ -220,19 +220,17 @@ public class CharacterDataAreaEditorDelegate extends AbstractDataSpaceEditorDele
         statusLine.setShowValue(false);
         statusLine.setShowMessage(true);
 
-        if (statusLine != null) {
-            statusLine.setMessage(statusMessage);
-            statusMessage = null;
-            if (dataAreaText != null) {
-                if (dataAreaText.isSelected()) {
-                    // Positions count from 1, like the cursor and the ruler.
-                    Point selection = dataAreaText.getSelection();
-                    statusLine.setSelection(new Point(selection.x + 1, selection.y + 1), (byte)0);
-                } else {
-                    statusLine.setPosition(dataAreaText.getCaretPosition(), (byte)0);
-                }
-                statusLine.setInsertMode(!dataAreaText.isOverwriteMode());
+        statusLine.setMessage(statusMessage);
+        statusMessage = null;
+        if (dataAreaText != null) {
+            if (dataAreaText.isSelected()) {
+                // Positions count from 1, like the cursor and the ruler.
+                Point selection = dataAreaText.getSelection();
+                statusLine.setSelection(new Point(selection.x + 1, selection.y + 1), (byte)0);
+            } else {
+                statusLine.setPosition(dataAreaText.getCaretPosition(), (byte)0);
             }
+            statusLine.setInsertMode(!dataAreaText.isOverwriteMode());
         }
     }
 
@@ -318,6 +316,8 @@ public class CharacterDataAreaEditorDelegate extends AbstractDataSpaceEditorDele
     @Override
     public void doSelectAll() {
         dataAreaText.selectAll();
+        updateActionStatus();
+        updateStatusLine();
     }
 
     /**
@@ -402,14 +402,14 @@ public class CharacterDataAreaEditorDelegate extends AbstractDataSpaceEditorDele
             return -1;
         }
 
-        if (aSearchForward) {
-            dataAreaText.setSelection(index, index + aFindString.length());
-            return index;
-        } else {
+        if (!aSearchForward) {
             index = dataAreaText.getText().length() - index - aFindString.length();
-            dataAreaText.setSelection(index, index + aFindString.length());
-            return index;
         }
+        dataAreaText.setSelection(index, index + aFindString.length());
+        updateActionStatus();
+        updateStatusLine();
+
+        return index;
     }
 
     private boolean isWholeWord(String text, int offset, int length) {

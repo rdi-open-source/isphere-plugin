@@ -118,8 +118,6 @@ public class DecimalDataAreaEditorDelegate extends AbstractDataSpaceEditorDelega
     @Override
     public void setStatusMessage(String message) {
         statusMessage = message;
-
-        updateStatusLine();
     }
 
     /**
@@ -175,10 +173,26 @@ public class DecimalDataAreaEditorDelegate extends AbstractDataSpaceEditorDelega
 
         if (statusMessage != null) {
             statusLine.setMessage(statusMessage);
+        } else if (!isValueValid()) {
+            statusLine.setMessage(Messages.Length_or_number_of_decimal_digits_on_value_not_valid);
         } else {
             statusLine.setMessage(hintMessage);
         }
         statusMessage = null;
+    }
+
+    /**
+     * Returns whether the value of the text field is valid. As long as it is
+     * not, the status line says so, also after switching back to this editor.
+     *
+     * @return <code>true</code>, if the value is valid or if there is no text
+     *         field
+     */
+    private boolean isValueValid() {
+        if (dataAreaText == null || dataAreaText.isDisposed()) {
+            return true;
+        }
+        return validator.validate(dataAreaText.getText());
     }
 
     /**
@@ -193,10 +207,9 @@ public class DecimalDataAreaEditorDelegate extends AbstractDataSpaceEditorDelega
     public void doSave(IProgressMonitor aMonitor) {
         if (!validator.validate(dataAreaText.getText())) {
             setStatusMessage(Messages.Length_or_number_of_decimal_digits_on_value_not_valid);
+            updateStatusLine();
             aMonitor.setCanceled(true);
             return;
-        } else {
-            setStatusMessage("");
         }
 
         BigDecimal value;
@@ -204,6 +217,7 @@ public class DecimalDataAreaEditorDelegate extends AbstractDataSpaceEditorDelega
             value = new BigDecimal(dataAreaText.getText());
         } catch (NumberFormatException e) {
             setStatusMessage(Messages.Length_or_number_of_decimal_digits_on_value_not_valid);
+            updateStatusLine();
             aMonitor.setCanceled(true);
             return;
         }
@@ -384,14 +398,6 @@ public class DecimalDataAreaEditorDelegate extends AbstractDataSpaceEditorDelega
     private class TextControlKeyListener implements KeyListener {
 
         public void keyReleased(KeyEvent event) {
-            Text widget = (Text)event.getSource();
-            if (!validator.validate(widget.getText())) {
-                // getStatusBar().setMessage(Messages.Length_or_number_of_decimal_digits_on_value_not_valid);
-                statusMessage = Messages.Length_or_number_of_decimal_digits_on_value_not_valid;
-            } else {
-                // getStatusBar().setMessage("");
-                statusMessage = null;
-            }
             updateActionStatus();
             updateStatusLine();
         }

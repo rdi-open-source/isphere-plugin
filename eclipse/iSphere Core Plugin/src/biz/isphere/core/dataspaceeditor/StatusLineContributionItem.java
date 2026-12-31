@@ -9,15 +9,16 @@
 package biz.isphere.core.dataspaceeditor;
 
 import org.eclipse.jface.action.ContributionItem;
+import org.eclipse.jface.action.IStatusLineManager;
 import org.eclipse.swt.widgets.Composite;
 
 public final class StatusLineContributionItem extends ContributionItem {
 
     private StatusLine statusLine;
 
-    public StatusLineContributionItem(String id) {
+    public StatusLineContributionItem(String id, IStatusLineManager statusLineManager) {
         super(id);
-        statusLine = new StatusLine();
+        statusLine = new StatusLine(statusLineManager);
     }
 
     @Override
