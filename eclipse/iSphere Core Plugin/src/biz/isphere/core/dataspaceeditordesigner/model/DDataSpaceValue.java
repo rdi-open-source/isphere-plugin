@@ -13,6 +13,8 @@ import java.io.UnsupportedEncodingException;
 import java.math.BigDecimal;
 import java.nio.ByteBuffer;
 
+import com.ibm.as400.access.CharConverter;
+
 import biz.isphere.base.internal.BigDecimalHelper;
 import biz.isphere.base.internal.ByteHelper;
 import biz.isphere.base.internal.StringHelper;
@@ -20,8 +22,6 @@ import biz.isphere.core.dataspace.rse.AbstractWrappedDataSpace;
 import biz.isphere.core.dataspace.rse.DE;
 import biz.isphere.core.internal.RemoteObject;
 import biz.isphere.core.internal.exception.ValueTooLargeException;
-
-import com.ibm.as400.access.CharConverter;
 
 /**
  * This class serves as the data provider for the data space editors. It does
@@ -115,6 +115,23 @@ public class DDataSpaceValue {
         convertStringToByteArray(data, bytes, offset, length);
     }
 
+    /**
+     * Returns whether the bytes are a boolean value, that
+     * {@link #getBoolean(int, int)} returns as it is: <code>1</code> or
+     * <code>0</code>. For any other bytes, e.g. <code>Y</code>,
+     * {@link #getBoolean(int, int)} returns <code>false</code>.
+     *
+     * @param offset - offset of the value
+     * @param length - length of the value
+     * @return <code>true</code>, if the bytes are <code>1</code> or
+     *         <code>0</code>, otherwise <code>false</code>
+     */
+    public boolean isBooleanValue(int offset, int length) {
+        ensureLogicalType();
+        String data = convertByteArrayToString(bytes, offset, length);
+        return DE.BOOLEAN_TRUE_1.equals(data) || DE.BOOLEAN_FALSE_0.equals(data);
+    }
+
     public String getString(int offset, int length) {
         ensureCharcaterType();
         return convertByteArrayToString(bytes, offset, length);
@@ -124,6 +141,36 @@ public class DDataSpaceValue {
         ensureCharcaterType();
         String data = StringHelper.getFixLength(value, length);
         convertStringToByteArray(data, bytes, offset, length);
+    }
+
+    /**
+     * Returns whether {@link #setString(String, int, int)} writes the text of
+     * {@link #getString(int, int)} back to the same bytes.
+     *
+     * @param offset - offset of the text
+     * @param length - length of the text
+     * @return <code>true</code>, if the bytes do not change, otherwise and if
+     *         the text cannot be converted <code>false</code>
+     */
+    public boolean isStringRoundTripExact(int offset, int length) {
+
+        try {
+
+            String data = StringHelper.getFixLength(getString(offset, length), length);
+            byte[] roundTripBytes = new byte[length];
+            convertStringToByteArray(data, roundTripBytes, 0, length);
+
+            for (int i = 0; i < length; i++) {
+                if (roundTripBytes[i] != bytes[offset + i]) {
+                    return false;
+                }
+            }
+
+            return true;
+
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public byte getTiny(int offset, int length) {

@@ -2076,6 +2076,8 @@ public class Messages extends NLS {
     public static String DataSpaceEditor_Value_A_does_not_fit_into_layout_B;
     public static String DataSpaceEditor_Undefined_bytes_shown_in_hex_editor_A;
     public static String DataSpaceEditor_Character_not_available_A_B_C;
+    public static String DataSpaceEditor_Fields_A_cannot_show_their_data;
+    public static String DataSpaceMonitor_Value_A_cannot_be_shown;
     // Data space PC files (end)
 
     static {

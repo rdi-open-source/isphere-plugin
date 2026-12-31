@@ -431,6 +431,21 @@ public final class DataSpaceEditorManager {
         return false;
     }
 
+    /**
+     * Shows the data of a field in its control. A field, whose control cannot
+     * show its bytes, gets the invalid data warning, e.g. a yes/no field over
+     * <code>Y</code> or a text field over a hexadecimal zero or a line feed,
+     * that the text control cuts off or changes. A field, whose bytes cannot be
+     * converted, gets the invalid data error, e.g. a decimal field over
+     * <code>ABCDE</code>.
+     * <p>
+     * Afterwards the control remembers the value it shows (see
+     * {@link #isControlValueChanged(Control)}). Comments and separators have no
+     * data and no value.
+     *
+     * @param control - control of the field
+     * @param value - data of the data space
+     */
     public void setControlValue(Control control, DDataSpaceValue value) {
         if (!isManagedControl(control)) {
             return;
@@ -445,8 +460,10 @@ public final class DataSpaceEditorManager {
 
             if (widget instanceof DText) {
                 String textValue = value.getString(widget.getOffset(), widget.getLength());
-                ((Text)control).setText(StringHelper.trimR(textValue));
-                if (textValue.length() != widget.getLength()) {
+                Text text = (Text)control;
+                setText(text, StringHelper.trimR(textValue));
+                if (textValue.length() != widget.getLength() || !value.isStringRoundTripExact(widget.getOffset(), widget.getLength())
+                    || !StringHelper.getFixLength(text.getText(), widget.getLength()).equals(textValue)) {
                     payload.setInvalidDataWarning(true);
                 }
             } else if (widget instanceof DBoolean) {
@@ -457,25 +474,95 @@ public final class DataSpaceEditorManager {
                     ButtonLockedListener listener = (ButtonLockedListener)payload.getLockedListener();
                     listener.setLockedValue(boolValue);
                 }
+                if (!value.isBooleanValue(widget.getOffset(), widget.getLength())) {
+                    payload.setInvalidDataWarning(true);
+                }
             } else if (widget instanceof DTinyInteger) {
                 Byte tinyValue = value.getTiny(widget.getOffset(), widget.getLength());
-                ((Text)control).setText(tinyValue.toString());
+                setText((Text)control, tinyValue.toString());
             } else if (widget instanceof DShortInteger) {
                 Short shortValue = value.getShort(widget.getOffset(), widget.getLength());
-                ((Text)control).setText(shortValue.toString());
+                setText((Text)control, shortValue.toString());
             } else if (widget instanceof DInteger) {
                 Integer intValue = value.getInteger(widget.getOffset(), widget.getLength());
-                ((Text)control).setText(intValue.toString());
+                setText((Text)control, intValue.toString());
             } else if (widget instanceof DLongInteger) {
                 Long longValue = value.getLongInteger(widget.getOffset(), widget.getLength());
-                ((Text)control).setText(longValue.toString());
+                setText((Text)control, longValue.toString());
             } else if (widget instanceof DDecimal) {
                 BigDecimal decimalValue = value.getDecimal(widget.getOffset(), widget.getLength(), ((DDecimal)widget).getFraction());
-                ((Text)control).setText(decimalValue.toPlainString());
+                setText((Text)control, decimalValue.toPlainString());
             }
 
         } catch (Throwable e) {
             payload.setInvalidDataError(true);
+        }
+
+        if (hasValue(control)) {
+            payload.setLoadedValue(getControlValue(control));
+        }
+    }
+
+    /**
+     * Returns whether the user changed the value of a control since its data
+     * has been loaded with {@link #setControlValue(Control, DDataSpaceValue)}.
+     *
+     * @param control - control of the field
+     * @return <code>true</code>, if the value of the control has been changed,
+     *         <code>false</code> if not or if the control has no value, such as
+     *         a comment or a separator
+     */
+    public boolean isControlValueChanged(Control control) {
+        if (!isManagedControl(control) || !hasValue(control)) {
+            return false;
+        }
+
+        String loadedValue = getPayloadFromControl(control).getLoadedValue();
+        return !getControlValue(control).equals(loadedValue);
+    }
+
+    /**
+     * Removes the value from a control: a text control is emptied and a check
+     * box is unchecked, a locked check box included.
+     *
+     * @param control - control of the field
+     */
+    public void clearControlValue(Control control) {
+        if (!isManagedControl(control)) {
+            return;
+        }
+
+        ControlPayload payload = getPayloadFromControl(control);
+        payload.resetErrorsAndWarnings();
+
+        if (control instanceof Text) {
+            ((Text)control).setText(""); //$NON-NLS-1$
+        } else if (control instanceof Button) {
+            Button button = (Button)control;
+            button.setSelection(false);
+            if (isLocked(button) && payload.getLockedListener() != null) {
+                ButtonLockedListener listener = (ButtonLockedListener)payload.getLockedListener();
+                listener.setLockedValue(false);
+            }
+        }
+    }
+
+    /**
+     * Returns whether a control shows the value of a field. Comments and
+     * separators have no value.
+     */
+    private boolean hasValue(Control control) {
+        return control instanceof Text || control instanceof Button;
+    }
+
+    /**
+     * Sets the text of a text control, if it differs from the text, that the
+     * control shows. So an unchanged field keeps its caret and selection, e.g.
+     * when the editor shows the saved data again.
+     */
+    private void setText(Text text, String value) {
+        if (!value.equals(text.getText())) {
+            text.setText(value);
         }
     }
 

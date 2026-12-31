@@ -61,6 +61,9 @@
 		<img src="assets/invalid_data_warning.gif" align="middle">
 	<p>If get this message, make sure that the fields of your editor
 		are properly defined, with the correct offset, type and length.
+	<p>The warning also appears for a yes/no field over a byte other than
+		1 or 0 and for a text field over a hexadecimal zero or a line break,
+		because the field cannot show these bytes.
 	<p>
 	<h2>Invalid Data Error</h2>
 	<p>If the monitor encounters a serious problem when copying the
@@ -70,6 +73,12 @@
 		<img src="assets/invalid_data_error.gif" align="middle">
 	<p>If get this message, make sure that the fields of your editor
 		are properly defined, with the correct offset, type and length.
+	<p>The monitor cannot show a negative value of a decimal data area
+		(*DEC), whose integer part needs all integer digits, e.g. -123.40
+		with length 5 and 2 decimal positions, or a negative value of a
+		decimal data area, that has only decimal positions, because the
+		negative sign takes the place of the first digit. Then the fields are
+		empty and the red message tells the value. The auto refresh goes on.
 	<p>
 		<iframe src="../../copyright.html" width="100%" frameborder="0"
 			marginheight="0" marginwidth="0"></iframe>

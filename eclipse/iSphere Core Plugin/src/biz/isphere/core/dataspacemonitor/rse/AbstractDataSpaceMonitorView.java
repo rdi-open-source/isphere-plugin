@@ -8,6 +8,7 @@
 
 package biz.isphere.core.dataspacemonitor.rse;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -48,6 +49,8 @@ import org.eclipse.wb.swt.SWTResourceManager;
 
 import biz.isphere.core.ISpherePlugin;
 import biz.isphere.core.Messages;
+import biz.isphere.core.dataspace.DecimalDataAreaValue;
+import biz.isphere.core.dataspace.DesignerBytes;
 import biz.isphere.core.dataspace.rse.AbstractWrappedDataSpace;
 import biz.isphere.core.dataspace.rse.SelectDataSpaceEditor;
 import biz.isphere.core.dataspaceeditordesigner.listener.ControlBackgroundPainter;
@@ -71,7 +74,7 @@ import biz.isphere.core.rse.AbstractDropRemoteObjectListerner;
 
 public abstract class AbstractDataSpaceMonitorView extends ViewPart implements IDialogView, IPinableView, IJobFinishedListener {
 
-    public static final String ID = "biz.isphere.rse.dataspacemonitor.rse.DataSpaceMonitorView"; //$NON-NLS-1$ 
+    public static final String ID = "biz.isphere.rse.dataspacemonitor.rse.DataSpaceMonitorView"; //$NON-NLS-1$
 
     private static final String CONNECTION_NAME = "connectionName"; //$NON-NLS-1$
     private static final String OBJECT = "object"; //$NON-NLS-1$
@@ -357,10 +360,49 @@ public abstract class AbstractDataSpaceMonitorView extends ViewPart implements I
         reveiveDataUIJob.schedule();
     }
 
-    private DDataSpaceValue createDataSpaceValue(AbstractWrappedDataSpace dataSpace) throws Throwable {
-        DDataSpaceValue dataSpaceValue = DDataSpaceValue.getCharacterInstance(dataSpace.getRemoteObject(), dataSpace.getCCSIDEncoding(),
-            dataSpace.getBytes());
-        return dataSpaceValue;
+    /**
+     * Creates the UI job, that shows the data of a data space. A negative value
+     * of a decimal data area, that has no bytes for the editor (see
+     * {@link DesignerBytes#fitsDecimal(BigDecimal, int, int)}), is shown as
+     * empty fields with a message instead of an error.
+     *
+     * @param name - name of the job
+     * @param dataSpace - data space, whose data is shown
+     * @param dEditor - editor, that replaces the current editor, or
+     *        <code>null</code> to keep the current editor
+     * @return job, that shows the data
+     * @throws Throwable, if the data cannot be read
+     */
+    private UpdateDataUIJob createUpdateDataUIJob(String name, AbstractWrappedDataSpace dataSpace, DEditor dEditor) throws Throwable {
+
+        byte[] bytes;
+        String message = null;
+
+        try {
+            bytes = dataSpace.getBytes();
+        } catch (IllegalArgumentException e) {
+            if (!AbstractWrappedDataSpace.DECIMAL.equals(dataSpace.getDataType())) {
+                throw e;
+            }
+            // Read again, because the exception does not tell the value.
+            BigDecimal value = dataSpace.getDecimalValue();
+            if (value == null) {
+                throw e;
+            }
+            int length = dataSpace.getLength();
+            int decimalPositions = dataSpace.getDecimalPositions();
+            if (DesignerBytes.fitsDecimal(value, length, decimalPositions)) {
+                // A program changed the value in between.
+                bytes = DesignerBytes.fromDecimal(value, length, decimalPositions);
+            } else {
+                bytes = new byte[0];
+                message = Messages.bind(Messages.DataSpaceMonitor_Value_A_cannot_be_shown, DecimalDataAreaValue.toText(value));
+            }
+        }
+
+        DDataSpaceValue dataSpaceValue = DDataSpaceValue.getCharacterInstance(dataSpace.getRemoteObject(), dataSpace.getCCSIDEncoding(), bytes);
+
+        return new UpdateDataUIJob(getShell().getDisplay(), name, dataSpaceValue, message, dEditor);
     }
 
     private void replaceDataSpaceEditor(DEditor dEditor, DDataSpaceValue dataSpaceValue) {
@@ -505,7 +547,16 @@ public abstract class AbstractDataSpaceMonitorView extends ViewPart implements I
         return null;
     }
 
-    private void copyDataToControls(DDataSpaceValue dataSpaceValue) {
+    /**
+     * Shows the data in the fields. With a message the fields are emptied and
+     * the message is shown in red instead, the values of the watch markers stay
+     * as they are.
+     *
+     * @param dataSpaceValue - data of the data space
+     * @param message - message, why the data cannot be shown, or
+     *        <code>null</code>
+     */
+    private void copyDataToControls(DDataSpaceValue dataSpaceValue, String message) {
 
         if (isDisposed()) {
             return;
@@ -516,6 +567,16 @@ public abstract class AbstractDataSpaceMonitorView extends ViewPart implements I
         String errorItem = ""; //$NON-NLS-1$
 
         currentDataSpaceValue = dataSpaceValue;
+
+        if (message != null) {
+            for (Control control : dataSpaceEditor.getChildren()) {
+                manager.clearControlValue(control);
+            }
+            labelInvalidDataWarningOrError.setText(message);
+            labelInvalidDataWarningOrError.setBackground(SWTResourceManager.getColor(SWT.COLOR_RED));
+            labelInvalidDataWarningOrError.setVisible(true);
+            return;
+        }
 
         Control[] controls = dataSpaceEditor.getChildren();
         for (Control control : controls) {
@@ -534,8 +595,8 @@ public abstract class AbstractDataSpaceMonitorView extends ViewPart implements I
         }
 
         if (hasInvalidDataError) {
-            labelInvalidDataWarningOrError.setText(errorItem
-                + ": " + Messages.Invalid_data_error_An_exception_was_thrown_when_copying_the_data_to_the_screen); //$NON-NLS-1$
+            labelInvalidDataWarningOrError
+                .setText(errorItem + ": " + Messages.Invalid_data_error_An_exception_was_thrown_when_copying_the_data_to_the_screen); //$NON-NLS-1$
             labelInvalidDataWarningOrError.setBackground(SWTResourceManager.getColor(SWT.COLOR_RED));
             labelInvalidDataWarningOrError.setVisible(true);
         } else if (hasInvalidDataWarning) {
@@ -818,8 +879,7 @@ public abstract class AbstractDataSpaceMonitorView extends ViewPart implements I
 
                 AbstractWrappedDataSpace dataSpace = createDataSpaceWrapper(remoteObject);
                 if (dataSpace == null) {
-                    MessageDialogAsync.displayNonBlockingError(
-                        getShell(),
+                    MessageDialogAsync.displayNonBlockingError(getShell(),
                         Messages.bind(Messages.Object_A_of_type_C_in_Library_B_not_found_or_does_no_longer_exist,
                             new String[] { remoteObject.getName(), remoteObject.getLibrary(), remoteObject.getObjectType() }));
                     return Status.OK_STATUS;
@@ -836,7 +896,7 @@ public abstract class AbstractDataSpaceMonitorView extends ViewPart implements I
                 /*
                  * Create a UI job to update the view with the new data.
                  */
-                UIJob updateDataUIJob = new UpdateDataUIJob(getShell().getDisplay(), getName(), createDataSpaceValue(dataSpace), this.dEditor);
+                UIJob updateDataUIJob = createUpdateDataUIJob(getName(), dataSpace, this.dEditor);
                 updateDataUIJob.schedule();
 
             } catch (Throwable e) {
@@ -857,12 +917,14 @@ public abstract class AbstractDataSpaceMonitorView extends ViewPart implements I
     private class UpdateDataUIJob extends UIJob {
 
         private DDataSpaceValue dataSpaceValue;
+        private String message;
         private DEditor selectedEditor;
         private IJobFinishedListener finishedListener;
 
-        public UpdateDataUIJob(Display jobDisplay, String name, DDataSpaceValue dataSpaceValue, DEditor selectedEditor) {
+        public UpdateDataUIJob(Display jobDisplay, String name, DDataSpaceValue dataSpaceValue, String message, DEditor selectedEditor) {
             super(jobDisplay, name);
             this.dataSpaceValue = dataSpaceValue;
+            this.message = message;
             this.selectedEditor = selectedEditor;
 
         }
@@ -880,7 +942,7 @@ public abstract class AbstractDataSpaceMonitorView extends ViewPart implements I
                 updateDataSpaceEditorLabels(this.dataSpaceValue);
             }
 
-            copyDataToControls(this.dataSpaceValue);
+            copyDataToControls(this.dataSpaceValue, this.message);
             refreshEditor();
             updatePinProperties();
 
@@ -966,8 +1028,7 @@ public abstract class AbstractDataSpaceMonitorView extends ViewPart implements I
 
                     AbstractWrappedDataSpace dataSpace = createDataSpaceWrapper(remoteObject);
                     if (dataSpace == null) {
-                        MessageDialogAsync.displayNonBlockingError(
-                            getShell(),
+                        MessageDialogAsync.displayNonBlockingError(getShell(),
                             Messages.bind(Messages.Object_A_of_type_C_in_Library_B_not_found_or_does_no_longer_exist,
                                 new String[] { remoteObject.getName(), remoteObject.getLibrary(), remoteObject.getObjectType() }));
                         monitor.setCanceled(true);
@@ -975,7 +1036,7 @@ public abstract class AbstractDataSpaceMonitorView extends ViewPart implements I
                         /*
                          * Create a UI job to update the view with the new data.
                          */
-                        updateDataUIJob = new UpdateDataUIJob(getShell().getDisplay(), getName(), createDataSpaceValue(dataSpace), null);
+                        updateDataUIJob = createUpdateDataUIJob(getName(), dataSpace, null);
                         updateDataUIJob.setJobFinishedListener(this);
                         updateDataUIJob.schedule();
 

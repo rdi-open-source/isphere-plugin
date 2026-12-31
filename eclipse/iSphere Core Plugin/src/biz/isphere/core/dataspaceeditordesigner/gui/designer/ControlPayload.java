@@ -29,6 +29,7 @@ public class ControlPayload {
     private EventListener listener;
     private boolean invalidDataWarning;
     private boolean invalidDataError;
+    private String loadedValue;
 
     public ControlPayload(AbstractDWidget widget, Control control) {
         this.widget = widget;
@@ -84,6 +85,21 @@ public class ControlPayload {
 
     public boolean hasInvalidDataError() {
         return invalidDataError;
+    }
+
+    /**
+     * Sets the value, that the control shows after its data has been loaded.
+     * The data space editor writes the control back only, if the user changed
+     * this value.
+     *
+     * @param loadedValue - value of the control after loading its data
+     */
+    public void setLoadedValue(String loadedValue) {
+        this.loadedValue = loadedValue;
+    }
+
+    public String getLoadedValue() {
+        return loadedValue;
     }
 
 }

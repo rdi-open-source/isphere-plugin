@@ -44,6 +44,12 @@
 	place of the first digit. Such a value is shown in the default editor
 	instead, and the status line tells why.
 	<p>
+	The status line names the fields, that cannot show their data, e.g. a
+	yes/no field over a byte other than 1 or 0, a decimal field over bytes,
+	that are not digits, or a text field over a hexadecimal zero or a line
+	break. Such a field is saved only if you change it. Otherwise its bytes
+	stay as they are.
+	<p>
 	<h2>Object Locks</h2>
 	<p>
 		The data space editor adds an <i>Exclusive Allow Read</i> lock

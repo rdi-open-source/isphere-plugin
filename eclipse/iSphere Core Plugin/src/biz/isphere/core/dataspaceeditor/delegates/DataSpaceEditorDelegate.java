@@ -21,6 +21,7 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.Text;
 
 import biz.isphere.base.internal.ExceptionHelper;
 import biz.isphere.core.ISpherePlugin;
@@ -52,6 +53,7 @@ public class DataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate imp
     private DDataSpaceValue dataSpaceValue;
     private Composite dialogEditor;
     private String readErrorMessage;
+    private String invalidDataMessage;
 
     public DataSpaceEditorDelegate(AbstractDataSpaceEditor aDataAreaEditor, DEditor dEditor) {
         super(aDataAreaEditor);
@@ -98,9 +100,7 @@ public class DataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate imp
                 IDataSpace dataSpace = getWrappedDataSpace();
                 byte[] bytes = getWrappedDataSpace().getBytes();
                 dataSpaceValue = DDataSpaceValue.getCharacterInstance(dataSpace.getRemoteObject(), dataSpace.getCCSIDEncoding(), bytes);
-                for (Control control : controls) {
-                    manager.setControlValue(control, dataSpaceValue);
-                }
+                setControlValues();
             } catch (Throwable e) {
                 ISpherePlugin.logError(e.getMessage(), e);
                 String message = ExceptionHelper.getLocalizedMessage(e);
@@ -126,6 +126,61 @@ public class DataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate imp
         scrollableArea.setMinSize(dialogEditor.computeSize(SWT.DEFAULT, SWT.DEFAULT));
     }
 
+    /**
+     * Shows the data of the data space in the fields and remembers the fields,
+     * that cannot show their data.
+     */
+    private void setControlValues() {
+
+        for (Control control : controls) {
+            manager.setControlValue(control, dataSpaceValue);
+            clearFieldWithInvalidData(control);
+        }
+
+        updateInvalidDataMessage();
+    }
+
+    /**
+     * Empties a text field, whose data cannot be converted, as it is after
+     * opening the editor, also when it showed a value before saving, e.g. a
+     * decimal field over a text field, that the user changed.
+     */
+    private void clearFieldWithInvalidData(Control control) {
+
+        if (!(control instanceof Text) || !manager.hasInvalidDataError(control)) {
+            return;
+        }
+
+        Text text = (Text)control;
+        if (text.getText().length() > 0) {
+            text.setText(""); //$NON-NLS-1$
+            manager.getPayloadFromControl(control).setLoadedValue(text.getText());
+        }
+    }
+
+    /**
+     * Sets the hint of the status line, that names the fields, that cannot show
+     * their data, or <code>null</code>, if all fields can show their data.
+     */
+    private void updateInvalidDataMessage() {
+
+        StringBuilder labels = new StringBuilder();
+        for (Control control : controls) {
+            if (manager.hasInvalidDataWarning(control) || manager.hasInvalidDataError(control)) {
+                if (labels.length() > 0) {
+                    labels.append(", "); //$NON-NLS-1$
+                }
+                labels.append(manager.getPayloadFromControl(control).getWidget().getLabel());
+            }
+        }
+
+        if (labels.length() == 0) {
+            invalidDataMessage = null;
+        } else {
+            invalidDataMessage = Messages.bind(Messages.DataSpaceEditor_Fields_A_cannot_show_their_data, labels.toString());
+        }
+    }
+
     @Override
     public void setStatusMessage(String message) {
 
@@ -133,7 +188,11 @@ public class DataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate imp
 
     /**
      * Updates the status line. It shows the error, if the value could not be
-     * read, otherwise nothing.
+     * read, otherwise the fields, that cannot show their data, or nothing.
+     * <p>
+     * The message field is always shown, because the status line creates its
+     * fields only, when the editor is activated: so a hint, that comes or goes
+     * on saving, shows at once.
      */
     @Override
     public void updateStatusLine() {
@@ -146,12 +205,12 @@ public class DataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate imp
         statusLine.setShowMode(false);
         statusLine.setShowPosition(false);
         statusLine.setShowValue(false);
+        statusLine.setShowMessage(true);
 
         if (readErrorMessage != null) {
-            statusLine.setShowMessage(true);
             statusLine.setMessage(readErrorMessage);
         } else {
-            statusLine.setShowMessage(false);
+            statusLine.setMessage(invalidDataMessage);
         }
     }
 
@@ -163,6 +222,13 @@ public class DataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate imp
         dialogEditor.setEnabled(isEnabled);
     }
 
+    /**
+     * Saves the fields, that the user changed. A field, that the user did not
+     * change, keeps its bytes, also if it cannot show them, e.g. a yes/no field
+     * over <code>Y</code>, a decimal field over <code>ABCDE</code> or a text
+     * field over a hexadecimal zero. Of overlapping fields the changed one
+     * wins.
+     */
     @Override
     public void doSave(IProgressMonitor aMonitor) {
 
@@ -173,20 +239,40 @@ public class DataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate imp
             return;
         }
 
+        byte[] bytes = dataSpaceValue.getBytes();
+        byte[] loadedBytes = bytes.clone();
+
         Throwable exception = null;
         for (Control control : controls) {
-            exception = manager.updateDataSpaceFromControl(control, dataSpaceValue);
-            if (exception != null) {
-                break;
+            if (manager.isControlValueChanged(control)) {
+                exception = manager.updateDataSpaceFromControl(control, dataSpaceValue);
+                if (exception != null) {
+                    break;
+                }
             }
         }
 
         if (exception == null) {
             try {
-                getWrappedDataSpace().setBytes(dataSpaceValue.getBytes());
+                getWrappedDataSpace().setBytes(bytes);
             } catch (Throwable e) {
                 exception = e;
             }
+        }
+
+        if (exception != null) {
+            /*
+             * Restore the bytes, so that the next save does not write the value
+             * of a field, that the user changed back in between.
+             */
+            System.arraycopy(loadedBytes, 0, bytes, 0, bytes.length);
+        } else {
+            /*
+             * Show the saved data in all fields, e.g. in a field, that overlaps
+             * a changed field. Before handleSaveResult(), because setText()
+             * sets the editor dirty.
+             */
+            setControlValues();
         }
 
         handleSaveResult(aMonitor, exception);
