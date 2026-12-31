@@ -620,7 +620,7 @@ public abstract class AbstractDataSpaceEditorDesigner extends EditorPart impleme
             }
 
             byte[] bytes = dataArea.getBytes();
-            final DDataSpaceValue dataAreaValue = DDataSpaceValue.getCharacterInstance(remoteObject, dataArea.getCCSIDEncoding(), bytes);
+            final DDataSpaceValue dataAreaValue = DDataSpaceValue.getCharacterInstance(remoteObject, dataArea.getCharacterDataAreaConverter(), bytes);
             if (dataAreaValue == null) {
                 return;
             }

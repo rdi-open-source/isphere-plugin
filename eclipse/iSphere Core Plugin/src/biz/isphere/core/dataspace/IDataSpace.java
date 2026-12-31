@@ -59,8 +59,8 @@ public interface IDataSpace {
      * {@link #getStringValue()} and {@link #setValue(String)} convert it.
      * <p>
      * User spaces are treated like character data areas by
-     * {@link #getDataType()}, but this method does not promise a converter of
-     * their content.
+     * {@link #getDataType()} and get the converter, too: the Data Space Editor
+     * Designer converts their text fields with it.
      *
      * @return converter or <code>null</code> for a decimal or logical data area
      * @throws Exception, if the CCSID is not supported

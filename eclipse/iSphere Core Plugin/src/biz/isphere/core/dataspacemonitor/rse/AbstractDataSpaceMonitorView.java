@@ -400,7 +400,8 @@ public abstract class AbstractDataSpaceMonitorView extends ViewPart implements I
             }
         }
 
-        DDataSpaceValue dataSpaceValue = DDataSpaceValue.getCharacterInstance(dataSpace.getRemoteObject(), dataSpace.getCCSIDEncoding(), bytes);
+        DDataSpaceValue dataSpaceValue = DDataSpaceValue.getCharacterInstance(dataSpace.getRemoteObject(), dataSpace.getCharacterDataAreaConverter(),
+            bytes);
 
         return new UpdateDataUIJob(getShell().getDisplay(), name, dataSpaceValue, message, dEditor);
     }

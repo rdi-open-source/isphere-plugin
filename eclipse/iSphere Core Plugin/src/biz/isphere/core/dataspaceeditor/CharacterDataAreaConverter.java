@@ -8,6 +8,7 @@
 
 package biz.isphere.core.dataspaceeditor;
 
+import java.io.CharConversionException;
 import java.io.UnsupportedEncodingException;
 import java.util.Arrays;
 
@@ -81,7 +82,20 @@ public class CharacterDataAreaConverter {
      * @return text
      */
     public String toText(byte[] bytes) {
-        return converter.byteArrayToString(bytes, 0, bytes.length, stringType);
+        return toText(bytes, 0, bytes.length);
+    }
+
+    /**
+     * Converts a part of the bytes of the CCSID to text, e.g. a field of the
+     * Data Space Editor Designer.
+     *
+     * @param bytes - bytes of the CCSID
+     * @param offset - offset of the part
+     * @param length - length of the part in bytes
+     * @return text
+     */
+    public String toText(byte[] bytes, int offset, int length) {
+        return converter.byteArrayToString(bytes, offset, length, stringType);
     }
 
     /**
@@ -92,6 +106,20 @@ public class CharacterDataAreaConverter {
      */
     public byte[] toBytes(String text) {
         return converter.stringToByteArray(text, stringType);
+    }
+
+    /**
+     * Converts text to bytes of the CCSID and puts them into a part of the
+     * bytes, e.g. a field of the Data Space Editor Designer.
+     *
+     * @param text - text
+     * @param bytes - bytes, that receive the converted text
+     * @param offset - offset of the part
+     * @param length - length of the part in bytes
+     * @throws CharConversionException, if the text cannot be converted
+     */
+    public void toBytes(String text, byte[] bytes, int offset, int length) throws CharConversionException {
+        converter.stringToByteArray(text, bytes, offset, length, stringType);
     }
 
     /**

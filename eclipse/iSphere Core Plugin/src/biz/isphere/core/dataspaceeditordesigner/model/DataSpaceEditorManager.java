@@ -29,6 +29,7 @@ import biz.isphere.core.dataspaceeditordesigner.gui.designer.ControlPayload;
 import biz.isphere.core.dataspaceeditordesigner.listener.AdapterButtonModifiedListener;
 import biz.isphere.core.dataspaceeditordesigner.listener.AdapterTextModifiedListener;
 import biz.isphere.core.dataspaceeditordesigner.listener.IWidgetModifyListener;
+import biz.isphere.core.internal.exception.UnknownCharacterException;
 import biz.isphere.core.swt.widgets.WidgetFactory;
 
 /**
@@ -578,7 +579,12 @@ public final class DataSpaceEditorManager {
 
             if (widget instanceof DText) {
                 String text = ((Text)control).getText();
-                value.setString(text, widget.getOffset(), widget.getLength());
+                try {
+                    value.setString(text, widget.getOffset(), widget.getLength());
+                } catch (UnknownCharacterException e) {
+                    // name the field in the message
+                    return new UnknownCharacterException(widget.getLabel(), e);
+                }
             } else if (widget instanceof DBoolean) {
                 boolean boolValue = ((Button)control).getSelection();
                 value.setBoolean(boolValue, widget.getOffset(), widget.getLength());

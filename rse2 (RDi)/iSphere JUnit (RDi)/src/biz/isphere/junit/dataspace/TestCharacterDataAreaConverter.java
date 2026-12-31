@@ -12,6 +12,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import org.junit.Test;
 
@@ -118,6 +119,32 @@ public class TestCharacterDataAreaConverter {
         assertEquals(1141, new CharacterDataAreaConverter(1141).getCcsid());
     }
 
+    @Test
+    public void testPartOfTheBytes() throws Exception {
+        assertPartSameAsWhole(424, HEBREW);
+        assertPartSameAsWhole(273, "Gr\u00fc\u00dfe 123"); //$NON-NLS-1$
+    }
+
+    @Test
+    public void testPartBeyondTheEnd() throws Exception {
+        CharacterDataAreaConverter converter = new CharacterDataAreaConverter(424);
+        byte[] bytes = converter.toBytes("ABCDEF"); //$NON-NLS-1$
+
+        try {
+            converter.toText(bytes, 4, 4);
+            fail("ArrayIndexOutOfBoundsException expected."); //$NON-NLS-1$
+        } catch (ArrayIndexOutOfBoundsException e) {
+            // expected
+        }
+
+        try {
+            converter.toBytes("ABCD", new byte[6], 4, 4); //$NON-NLS-1$
+            fail("ArrayIndexOutOfBoundsException expected."); //$NON-NLS-1$
+        } catch (ArrayIndexOutOfBoundsException e) {
+            // expected
+        }
+    }
+
     /**
      * Converts the text to bytes as the editor of the object of the IBM i does
      * (jt400 DataAreaImplRemote) and checks, that the converter reads the same
@@ -149,6 +176,33 @@ public class TestCharacterDataAreaConverter {
                 }
             }
         }
+    }
+
+    /**
+     * Checks, that the methods for a part of the bytes convert as the methods
+     * for all bytes on the part, and that they leave the other bytes as they
+     * are.
+     */
+    private void assertPartSameAsWhole(int ccsid, String text) throws Exception {
+
+        CharacterDataAreaConverter converter = new CharacterDataAreaConverter(ccsid);
+        byte[] part = converter.toBytes(text);
+        byte[] before = converter.toBytes("XY"); //$NON-NLS-1$
+        byte[] after = converter.toBytes("Z"); //$NON-NLS-1$
+
+        byte[] bytes = new byte[before.length + part.length + after.length];
+        System.arraycopy(before, 0, bytes, 0, before.length);
+        System.arraycopy(part, 0, bytes, before.length, part.length);
+        System.arraycopy(after, 0, bytes, before.length + part.length, after.length);
+
+        assertEquals(converter.toText(part), converter.toText(bytes, before.length, part.length));
+        assertEquals(text, converter.toText(bytes, before.length, part.length));
+
+        byte[] written = new byte[bytes.length];
+        System.arraycopy(before, 0, written, 0, before.length);
+        System.arraycopy(after, 0, written, before.length + part.length, after.length);
+        converter.toBytes(text, written, before.length, part.length);
+        assertArrayEquals(bytes, written);
     }
 
     private boolean isRoundTripExact(int ccsid, byte undefinedByte) throws Exception {

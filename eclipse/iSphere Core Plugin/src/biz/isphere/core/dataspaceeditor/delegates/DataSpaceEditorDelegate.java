@@ -35,6 +35,7 @@ import biz.isphere.core.dataspaceeditordesigner.model.AbstractDWidget;
 import biz.isphere.core.dataspaceeditordesigner.model.DDataSpaceValue;
 import biz.isphere.core.dataspaceeditordesigner.model.DEditor;
 import biz.isphere.core.dataspaceeditordesigner.model.DataSpaceEditorManager;
+import biz.isphere.core.internal.exception.UnknownCharacterException;
 import biz.isphere.core.internal.exception.ValueTooLargeException;
 
 /**
@@ -99,7 +100,7 @@ public class DataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate imp
             try {
                 IDataSpace dataSpace = getWrappedDataSpace();
                 byte[] bytes = getWrappedDataSpace().getBytes();
-                dataSpaceValue = DDataSpaceValue.getCharacterInstance(dataSpace.getRemoteObject(), dataSpace.getCCSIDEncoding(), bytes);
+                dataSpaceValue = DDataSpaceValue.getCharacterInstance(dataSpace.getRemoteObject(), dataSpace.getCharacterDataAreaConverter(), bytes);
                 setControlValues();
             } catch (Throwable e) {
                 ISpherePlugin.logError(e.getMessage(), e);
@@ -284,6 +285,10 @@ public class DataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate imp
     private boolean mustLogException(Throwable exception) {
 
         if (exception instanceof ValueTooLargeException) {
+            return false;
+        }
+
+        if (exception instanceof UnknownCharacterException) {
             return false;
         }
 

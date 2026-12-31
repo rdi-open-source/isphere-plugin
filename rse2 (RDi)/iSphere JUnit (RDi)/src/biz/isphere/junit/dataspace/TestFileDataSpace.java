@@ -179,7 +179,7 @@ public class TestFileDataSpace {
 
         DataSpaceFile logical = newLogical(DataSpaceFile.LOGICAL_TRUE);
         FileDataSpace logicalDataSpace = new FileDataSpace(logical);
-        DDataSpaceValue logicalValue = DDataSpaceValue.getCharacterInstance(remoteObject, logicalDataSpace.getCCSIDEncoding(),
+        DDataSpaceValue logicalValue = DDataSpaceValue.getCharacterInstance(remoteObject, logicalDataSpace.getCharacterDataAreaConverter(),
             logicalDataSpace.getBytes());
         assertEquals(Boolean.TRUE, logicalValue.getBoolean(0, 1));
         logicalValue.setBoolean(Boolean.TRUE, 0, 1);
@@ -189,7 +189,7 @@ public class TestFileDataSpace {
 
         DataSpaceFile decimal = newDecimal(5, 2, new byte[] { 0x12, 0x34, 0x5F });
         FileDataSpace decimalDataSpace = new FileDataSpace(decimal);
-        DDataSpaceValue decimalValue = DDataSpaceValue.getCharacterInstance(remoteObject, decimalDataSpace.getCCSIDEncoding(),
+        DDataSpaceValue decimalValue = DDataSpaceValue.getCharacterInstance(remoteObject, decimalDataSpace.getCharacterDataAreaConverter(),
             decimalDataSpace.getBytes());
         assertEquals("123.45", decimalValue.getDecimal(0, 5, 2).toPlainString()); //$NON-NLS-1$
         decimalValue.setDecimal(new BigDecimal("-1.25"), 0, 5, 2); //$NON-NLS-1$

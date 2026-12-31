@@ -50,6 +50,12 @@
 	break. Such a field is saved only if you change it. Otherwise its bytes
 	stay as they are.
 	<p>
+	Text fields convert their text as the editor of a character data area
+	does, also with a bidi CCSID, e.g. 420 or 424, each field on its own.
+	A text field does not accept a character, that the CCSID does not know,
+	e.g. the Euro sign in CCSID 273: on saving, a message names the field
+	and the character, and nothing is saved.
+	<p>
 	<h2>Object Locks</h2>
 	<p>
 		The data space editor adds an <i>Exclusive Allow Read</i> lock

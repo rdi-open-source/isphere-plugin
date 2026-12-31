@@ -9,18 +9,17 @@
 package biz.isphere.core.dataspaceeditordesigner.model;
 
 import java.io.CharConversionException;
-import java.io.UnsupportedEncodingException;
 import java.math.BigDecimal;
 import java.nio.ByteBuffer;
-
-import com.ibm.as400.access.CharConverter;
 
 import biz.isphere.base.internal.BigDecimalHelper;
 import biz.isphere.base.internal.ByteHelper;
 import biz.isphere.base.internal.StringHelper;
 import biz.isphere.core.dataspace.rse.AbstractWrappedDataSpace;
 import biz.isphere.core.dataspace.rse.DE;
+import biz.isphere.core.dataspaceeditor.CharacterDataAreaConverter;
 import biz.isphere.core.internal.RemoteObject;
+import biz.isphere.core.internal.exception.UnknownCharacterException;
 import biz.isphere.core.internal.exception.ValueTooLargeException;
 
 /**
@@ -33,15 +32,26 @@ import biz.isphere.core.internal.exception.ValueTooLargeException;
  */
 public class DDataSpaceValue {
 
-    private CharConverter converter;
+    private CharacterDataAreaConverter converter;
     private byte[] bytes;
     private String dataType;
 
     private RemoteObject remoteObject;
 
-    public static DDataSpaceValue getCharacterInstance(RemoteObject remoteObject, String ccsidEncoding, byte[] bytes)
-        throws UnsupportedEncodingException {
-        DDataSpaceValue dataArea = new DDataSpaceValue(remoteObject, AbstractWrappedDataSpace.CHARACTER, ccsidEncoding, bytes);
+    /**
+     * Creates the value of a data space, whose fields the Data Space Editor
+     * Designer shows.
+     *
+     * @param remoteObject - data space
+     * @param converter - converter of the text, yes/no and decimal fields, as
+     *        {@link biz.isphere.core.dataspace.IDataSpace#getCharacterDataAreaConverter()}
+     *        returns it, also with the string type of a bidi CCSID, or
+     *        <code>null</code> for a decimal or logical data area
+     * @param bytes - bytes of the data space
+     * @return value of the data space
+     */
+    public static DDataSpaceValue getCharacterInstance(RemoteObject remoteObject, CharacterDataAreaConverter converter, byte[] bytes) {
+        DDataSpaceValue dataArea = new DDataSpaceValue(remoteObject, AbstractWrappedDataSpace.CHARACTER, converter, bytes);
         return dataArea;
     }
 
@@ -59,16 +69,8 @@ public class DDataSpaceValue {
     // return dataArea;
     // }
 
-    private DDataSpaceValue(RemoteObject remoteObject, String dataType, byte[] bytes) throws UnsupportedEncodingException {
-        this(remoteObject, dataType, null, bytes);
-    }
-
-    private DDataSpaceValue(RemoteObject remoteObject, String dataType, String ccsidEncoding, byte[] bytes) throws UnsupportedEncodingException {
-        if (ccsidEncoding != null) {
-            this.converter = new CharConverter(ccsidEncoding);
-        } else {
-            this.converter = null;
-        }
+    private DDataSpaceValue(RemoteObject remoteObject, String dataType, CharacterDataAreaConverter converter, byte[] bytes) {
+        this.converter = converter;
         this.bytes = bytes;
 
         this.remoteObject = remoteObject;
@@ -137,8 +139,27 @@ public class DDataSpaceValue {
         return convertByteArrayToString(bytes, offset, length);
     }
 
+    /**
+     * Converts the text to the bytes of the field. A text with a character,
+     * that the CCSID does not know, is refused and the bytes stay unchanged:
+     * jt400 would save the character without an error as the substitution
+     * character x'3F' or as another character.
+     *
+     * @param value - text of the field
+     * @param offset - offset of the field
+     * @param length - length of the field
+     * @throws UnknownCharacterException, if the CCSID does not know a character
+     *         of the text
+     * @throws CharConversionException, if the text cannot be converted
+     */
     public void setString(String value, int offset, int length) throws CharConversionException {
         ensureCharcaterType();
+        if (converter != null) {
+            int index = converter.indexOfUnknownCharacter(value);
+            if (index >= 0) {
+                throw new UnknownCharacterException(value.codePointAt(index), converter.getCcsid());
+            }
+        }
         String data = StringHelper.getFixLength(value, length);
         convertStringToByteArray(data, bytes, offset, length);
     }
@@ -251,7 +272,7 @@ public class DDataSpaceValue {
         if (converter == null) {
             return convertByteArrayToStringRaw(bytes, offset, length);
         } else {
-            return converter.byteArrayToString(bytes, offset, length);
+            return converter.toText(bytes, offset, length);
         }
     }
 
@@ -263,7 +284,7 @@ public class DDataSpaceValue {
         if (converter == null) {
             convertStringToByteArrayRaw(string, bytes, offset, length);
         } else {
-            converter.stringToByteArray(string, bytes, offset, length);
+            converter.toBytes(string, bytes, offset, length);
         }
     }
 
