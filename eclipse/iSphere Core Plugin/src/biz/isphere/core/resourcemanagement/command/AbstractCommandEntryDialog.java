@@ -56,10 +56,12 @@ public abstract class AbstractCommandEntryDialog extends AbstractEntryDialog {
     private RSECompileType[] compileTypes;
 
     private class ProfileLabelProvider extends LabelProvider {
+        @Override
         public String getText(Object element) {
             return ((RSEProfile)element).getName();
         }
 
+        @Override
         public Image getImage(Object element) {
             return null;
         }
@@ -78,10 +80,12 @@ public abstract class AbstractCommandEntryDialog extends AbstractEntryDialog {
     }
 
     private class CompileTypeLabelProvider extends LabelProvider {
+        @Override
         public String getText(Object element) {
             return ((RSECompileType)element).getType();
         }
 
+        @Override
         public Image getImage(Object element) {
             return null;
         }
@@ -104,18 +108,22 @@ public abstract class AbstractCommandEntryDialog extends AbstractEntryDialog {
         singleCompileType = true;
     }
 
+    @Override
     protected String getTitle() {
         return Messages.RSE_Command_Management;
     }
 
+    @Override
     protected String getFileSubject() {
         return Messages.RSE_Commands;
     }
 
+    @Override
     protected String getSubject() {
         return Messages.commands;
     }
 
+    @Override
     protected String getFileExtension() {
         if (isEditRepository()) {
             return null;
@@ -128,14 +136,17 @@ public abstract class AbstractCommandEntryDialog extends AbstractEntryDialog {
         }
     }
 
+    @Override
     protected String[] getFileExtensions() {
         return new String[] { FILE_EXT_RSECMD, FILE_EXT_RSECMDALL };
     }
 
+    @Override
     protected boolean needWorkspaceArea() {
         return true;
     }
 
+    @Override
     protected void configureWorkspaceArea(Composite compositeWorkspace) {
 
         profiles = getProfiles();
@@ -159,6 +170,7 @@ public abstract class AbstractCommandEntryDialog extends AbstractEntryDialog {
             comboProfile = comboViewerProfile.getCombo();
             comboProfile.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false, 1, 1));
             comboProfile.addSelectionListener(new SelectionAdapter() {
+                @Override
                 public void widgetSelected(SelectionEvent e) {
                     setProfile(getProfile());
                 }
@@ -170,6 +182,7 @@ public abstract class AbstractCommandEntryDialog extends AbstractEntryDialog {
 
             checkBoxSingleCompileType = WidgetFactory.createCheckbox(compositeWorkspace);
             checkBoxSingleCompileType.addSelectionListener(new SelectionAdapter() {
+                @Override
                 public void widgetSelected(SelectionEvent e) {
                     singleCompileType = checkBoxSingleCompileType.getSelection();
                     setCompileType();
@@ -196,6 +209,7 @@ public abstract class AbstractCommandEntryDialog extends AbstractEntryDialog {
 
     }
 
+    @Override
     protected void loadWorkspaceValues() {
 
         singleCompileType = loadBooleanValue(SINGLE_COMPILE_TYPE, true);
@@ -229,6 +243,7 @@ public abstract class AbstractCommandEntryDialog extends AbstractEntryDialog {
         }
     }
 
+    @Override
     protected void storeWorkspaceValues() {
 
         ISelection selection = comboViewerProfile.getSelection();
@@ -281,6 +296,7 @@ public abstract class AbstractCommandEntryDialog extends AbstractEntryDialog {
         comboCompileType.setVisible(singleCompileType);
     }
 
+    @Override
     protected String checkWorkspaceArea() {
         if (profiles.length == 0) {
             return Messages.No_profiles_available + ".";
@@ -311,13 +327,18 @@ public abstract class AbstractCommandEntryDialog extends AbstractEntryDialog {
         }
     }
 
+    @Override
     protected int run() {
 
+        // In repository-only mode the file name extension tells whether the
+        // repository holds a single compile type. The setting of the dialog
+        // stays as it is, because it is still used when the dialog stays open.
+        boolean isSingleCompileType = singleCompileType;
         if (isEditRepository()) {
             if (getRepository().endsWith(".rsecmd")) {
-                singleCompileType = true;
+                isSingleCompileType = true;
             } else if (getRepository().endsWith(".rsecmdall")) {
-                singleCompileType = false;
+                isSingleCompileType = false;
             } else {
                 return IDialogConstants.CANCEL_ID;
             }
@@ -330,7 +351,7 @@ public abstract class AbstractCommandEntryDialog extends AbstractEntryDialog {
         if (isEditBoth() || isEditWorkspace()) {
             profile = getProfile();
             if (profile != null) {
-                if (singleCompileType) {
+                if (isSingleCompileType) {
                     compileType = getCompileType();
                     if (compileType != null) {
                         workspace = profile.getName() + ":" + compileType.getType();
@@ -348,7 +369,7 @@ public abstract class AbstractCommandEntryDialog extends AbstractEntryDialog {
         if (isEditBoth() || isEditRepository()) {
             repository = getRepository();
             if (repository != null) {
-                commandsRepository = restoreCommandsFromXML(new File(repository), singleCompileType, profile, compileType);
+                commandsRepository = restoreCommandsFromXML(new File(repository), isSingleCompileType, profile, compileType);
                 if (commandsRepository == null) {
                     return IDialogConstants.BACK_ID;
                 }
@@ -398,11 +419,12 @@ public abstract class AbstractCommandEntryDialog extends AbstractEntryDialog {
             return IDialogConstants.BACK_ID;
         }
 
-        return openEditingDialog(getShell(), isEditWorkspace(), isEditRepository(), isEditBoth(), singleCompileType, workspace, repository,
+        return openEditingDialog(getShell(), isEditWorkspace(), isEditRepository(), isEditBoth(), isSingleCompileType, workspace, repository,
             resourcesWorkspace, resourcesRepository, resourcesBothDifferent, resourcesBothEqual);
 
     }
 
+    @Override
     protected boolean createEmptyRepository(File repository) {
         return saveCommandsToXML(repository, singleCompileType, new RSECommand[0]);
     }

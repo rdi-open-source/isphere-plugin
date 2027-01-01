@@ -55,10 +55,12 @@ public abstract class AbstractFilterEntryDialog extends AbstractEntryDialog {
     private RSEFilterPool[] filterPools;
 
     private class ProfileLabelProvider extends LabelProvider {
+        @Override
         public String getText(Object element) {
             return ((RSEProfile)element).getName();
         }
 
+        @Override
         public Image getImage(Object element) {
             return null;
         }
@@ -77,10 +79,12 @@ public abstract class AbstractFilterEntryDialog extends AbstractEntryDialog {
     }
 
     private class FilterPoolLabelProvider extends LabelProvider {
+        @Override
         public String getText(Object element) {
             return ((RSEFilterPool)element).getName();
         }
 
+        @Override
         public Image getImage(Object element) {
             return null;
         }
@@ -103,18 +107,22 @@ public abstract class AbstractFilterEntryDialog extends AbstractEntryDialog {
         singleFilterPool = true;
     }
 
+    @Override
     protected String getTitle() {
         return Messages.RSE_Filter_Management;
     }
 
+    @Override
     protected String getFileSubject() {
         return Messages.RSE_Filters;
     }
 
+    @Override
     protected String getSubject() {
         return Messages.filters;
     }
 
+    @Override
     protected String getFileExtension() {
         if (isEditRepository()) {
             return null;
@@ -127,14 +135,17 @@ public abstract class AbstractFilterEntryDialog extends AbstractEntryDialog {
         }
     }
 
+    @Override
     protected String[] getFileExtensions() {
         return new String[] { FILE_EXT_RSEFLT, FILE_EXT_RSEFLTALL };
     }
 
+    @Override
     protected boolean needWorkspaceArea() {
         return true;
     }
 
+    @Override
     protected void configureWorkspaceArea(Composite compositeWorkspace) {
 
         profiles = getProfiles();
@@ -158,6 +169,7 @@ public abstract class AbstractFilterEntryDialog extends AbstractEntryDialog {
             comboProfile = comboViewerProfile.getCombo();
             comboProfile.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false, 1, 1));
             comboProfile.addSelectionListener(new SelectionAdapter() {
+                @Override
                 public void widgetSelected(SelectionEvent e) {
                     setProfile(getProfile());
                 }
@@ -169,6 +181,7 @@ public abstract class AbstractFilterEntryDialog extends AbstractEntryDialog {
 
             checkBoxSingleFilterPool = WidgetFactory.createCheckbox(compositeWorkspace);
             checkBoxSingleFilterPool.addSelectionListener(new SelectionAdapter() {
+                @Override
                 public void widgetSelected(SelectionEvent e) {
                     singleFilterPool = checkBoxSingleFilterPool.getSelection();
                     setFilterPool();
@@ -195,6 +208,7 @@ public abstract class AbstractFilterEntryDialog extends AbstractEntryDialog {
 
     }
 
+    @Override
     protected void loadWorkspaceValues() {
 
         singleFilterPool = loadBooleanValue(SINGLE_FILTER_POOL, true);
@@ -228,6 +242,7 @@ public abstract class AbstractFilterEntryDialog extends AbstractEntryDialog {
         }
     }
 
+    @Override
     protected void storeWorkspaceValues() {
 
         ISelection selection;
@@ -282,6 +297,7 @@ public abstract class AbstractFilterEntryDialog extends AbstractEntryDialog {
         comboFilterPool.setVisible(singleFilterPool);
     }
 
+    @Override
     protected String checkWorkspaceArea() {
         if (profiles.length == 0) {
             return Messages.No_profiles_available + ".";
@@ -312,13 +328,18 @@ public abstract class AbstractFilterEntryDialog extends AbstractEntryDialog {
         }
     }
 
+    @Override
     protected int run() {
 
+        // In repository-only mode the file name extension tells whether the
+        // repository holds a single filter pool. The setting of the dialog
+        // stays as it is, because it is still used when the dialog stays open.
+        boolean isSingleFilterPool = singleFilterPool;
         if (isEditRepository()) {
             if (getRepository().endsWith(".rseflt")) {
-                singleFilterPool = true;
+                isSingleFilterPool = true;
             } else if (getRepository().endsWith(".rsefltall")) {
-                singleFilterPool = false;
+                isSingleFilterPool = false;
             } else {
                 return IDialogConstants.CANCEL_ID;
             }
@@ -331,7 +352,7 @@ public abstract class AbstractFilterEntryDialog extends AbstractEntryDialog {
         if (isEditBoth() || isEditWorkspace()) {
             profile = getProfile();
             if (profile != null) {
-                if (singleFilterPool) {
+                if (isSingleFilterPool) {
                     filterPool = getFilterPool();
                     if (filterPool != null) {
                         workspace = profile.getName() + ":" + filterPool.getName();
@@ -349,7 +370,7 @@ public abstract class AbstractFilterEntryDialog extends AbstractEntryDialog {
         if (isEditBoth() || isEditRepository()) {
             repository = getRepository();
             if (repository != null) {
-                filtersRepository = restoreFiltersFromXML(new File(repository), singleFilterPool, profile, filterPool);
+                filtersRepository = restoreFiltersFromXML(new File(repository), isSingleFilterPool, profile, filterPool);
                 if (filtersRepository == null) {
                     return IDialogConstants.BACK_ID;
                 }
@@ -399,11 +420,12 @@ public abstract class AbstractFilterEntryDialog extends AbstractEntryDialog {
             return IDialogConstants.BACK_ID;
         }
 
-        return openEditingDialog(getShell(), isEditWorkspace(), isEditRepository(), isEditBoth(), singleFilterPool, workspace, repository,
+        return openEditingDialog(getShell(), isEditWorkspace(), isEditRepository(), isEditBoth(), isSingleFilterPool, workspace, repository,
             resourcesWorkspace, resourcesRepository, resourcesBothDifferent, resourcesBothEqual);
 
     }
 
+    @Override
     protected boolean createEmptyRepository(File repository) {
         return saveFiltersToXML(repository, singleFilterPool, new RSEFilter[0]);
     }

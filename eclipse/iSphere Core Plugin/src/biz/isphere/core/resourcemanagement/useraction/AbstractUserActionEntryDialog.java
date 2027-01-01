@@ -329,11 +329,15 @@ public abstract class AbstractUserActionEntryDialog extends AbstractEntryDialog 
     @Override
     protected int run() {
 
+        // In repository-only mode the file name extension tells whether the
+        // repository holds a single domain. The setting of the dialog stays as
+        // it is, because it is still used when the dialog stays open.
+        boolean isSingleDomain = singleDomain;
         if (isEditRepository()) {
             if (getRepository().endsWith("." + FILE_EXT_RSEUDA)) {
-                singleDomain = true;
+                isSingleDomain = true;
             } else if (getRepository().endsWith("." + FILE_EXT_RSEUDAALL)) {
-                singleDomain = false;
+                isSingleDomain = false;
             } else {
                 return IDialogConstants.CANCEL_ID;
             }
@@ -346,7 +350,7 @@ public abstract class AbstractUserActionEntryDialog extends AbstractEntryDialog 
         if (isEditBoth() || isEditWorkspace()) {
             profile = getProfile();
             if (profile != null) {
-                if (singleDomain) {
+                if (isSingleDomain) {
                     domain = getDomain();
                     if (domain != null) {
                         workspace = profile.getName() + ":" + domain.getName();
@@ -364,7 +368,7 @@ public abstract class AbstractUserActionEntryDialog extends AbstractEntryDialog 
         if (isEditBoth() || isEditRepository()) {
             repository = getRepository();
             if (repository != null) {
-                userActionsRepository = restoreUserActionsFromXML(new File(repository), singleDomain, profile, domain);
+                userActionsRepository = restoreUserActionsFromXML(new File(repository), isSingleDomain, profile, domain);
                 if (userActionsRepository == null) {
                     return IDialogConstants.BACK_ID;
                 }
@@ -414,7 +418,7 @@ public abstract class AbstractUserActionEntryDialog extends AbstractEntryDialog 
             return IDialogConstants.BACK_ID;
         }
 
-        return openEditingDialog(getShell(), isEditWorkspace(), isEditRepository(), isEditBoth(), singleDomain, workspace, repository,
+        return openEditingDialog(getShell(), isEditWorkspace(), isEditRepository(), isEditBoth(), isSingleDomain, workspace, repository,
             resourcesWorkspace, resourcesRepository, resourcesBothDifferent, resourcesBothEqual);
 
     }
