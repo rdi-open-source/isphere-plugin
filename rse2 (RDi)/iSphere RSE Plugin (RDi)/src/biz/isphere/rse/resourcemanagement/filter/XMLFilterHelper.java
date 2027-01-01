@@ -9,9 +9,7 @@
 package biz.isphere.rse.resourcemanagement.filter;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedList;
@@ -22,7 +20,6 @@ import java.util.TreeMap;
 import javax.xml.stream.XMLEventFactory;
 import javax.xml.stream.XMLEventReader;
 import javax.xml.stream.XMLEventWriter;
-import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLOutputFactory;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.events.XMLEvent;
@@ -31,6 +28,7 @@ import biz.isphere.core.resourcemanagement.filter.FilterXmlComparator;
 import biz.isphere.core.resourcemanagement.filter.RSEFilter;
 import biz.isphere.core.resourcemanagement.filter.RSEFilterPool;
 import biz.isphere.core.resourcemanagement.filter.RSEProfile;
+import biz.isphere.core.xml.AbstractBaseXmlHelper;
 
 public class XMLFilterHelper {
 
@@ -50,63 +48,67 @@ public class XMLFilterHelper {
         XMLOutputFactory outputFactory = XMLOutputFactory.newInstance();
 
         FileOutputStream fileOutputStream = new FileOutputStream(toFile);
-        
-        XMLEventWriter eventWriter = outputFactory.createXMLEventWriter(fileOutputStream);
 
-        XMLEventFactory eventFactory = XMLEventFactory.newInstance();
-        XMLEvent end = eventFactory.createDTD("\n");
-        XMLEvent tab = eventFactory.createDTD("\t");
+        try {
 
-        eventWriter.add(eventFactory.createStartDocument());
+            XMLEventWriter eventWriter = outputFactory.createXMLEventWriter(fileOutputStream, AbstractBaseXmlHelper.XML_ENCODING);
 
-        if (singleFilterPool) {
+            XMLEventFactory eventFactory = XMLEventFactory.newInstance();
+            XMLEvent end = eventFactory.createDTD("\n");
+            XMLEvent tab = eventFactory.createDTD("\t");
 
-            createFilters(eventWriter, eventFactory, end, tab, filters);
+            eventWriter.add(eventFactory.createStartDocument(AbstractBaseXmlHelper.XML_ENCODING, AbstractBaseXmlHelper.XML_VERSION));
 
-        } else {
+            if (singleFilterPool) {
 
-            eventWriter.add(eventFactory.createStartElement("", "", FILTERPOOLS));
-            eventWriter.add(end);
+                createFilters(eventWriter, eventFactory, end, tab, filters);
 
-            Map<String, List<RSEFilter>> _pools = new TreeMap<String, List<RSEFilter>>();
-            for (int idx = 0; idx < filters.length; idx++) {
-                String _pool = filters[idx].getFilterPool().getName();
-                List<RSEFilter> _filters = (List<RSEFilter>)_pools.get(_pool);
-                if (_filters == null) {
-                    _filters = new LinkedList<RSEFilter>();
-                    _pools.put(_pool, _filters);
+            } else {
+
+                eventWriter.add(eventFactory.createStartElement("", "", FILTERPOOLS));
+                eventWriter.add(end);
+
+                Map<String, List<RSEFilter>> _pools = new TreeMap<String, List<RSEFilter>>();
+                for (int idx = 0; idx < filters.length; idx++) {
+                    String _pool = filters[idx].getFilterPool().getName();
+                    List<RSEFilter> _filters = _pools.get(_pool);
+                    if (_filters == null) {
+                        _filters = new LinkedList<RSEFilter>();
+                        _pools.put(_pool, _filters);
+                    }
+                    _filters.add(filters[idx]);
                 }
-                _filters.add(filters[idx]);
-            }
 
-            for (Map.Entry<String, List<RSEFilter>> entry : _pools.entrySet()) {
+                for (Map.Entry<String, List<RSEFilter>> entry : _pools.entrySet()) {
 
-                eventWriter.add(eventFactory.createStartElement("", "", FILTERPOOL));
+                    eventWriter.add(eventFactory.createStartElement("", "", FILTERPOOL));
+                    eventWriter.add(end);
+
+                    createNode(eventWriter, eventFactory, end, tab, NAME, entry.getKey());
+
+                    RSEFilter[] _filters = new RSEFilter[entry.getValue().size()];
+                    entry.getValue().toArray(_filters);
+                    createFilters(eventWriter, eventFactory, end, tab, _filters);
+
+                    eventWriter.add(eventFactory.createEndElement("", "", FILTERPOOL));
+                    eventWriter.add(end);
+
+                }
+
+                eventWriter.add(eventFactory.createEndElement("", "", FILTERPOOLS));
                 eventWriter.add(end);
 
-                createNode(eventWriter, eventFactory, end, tab, NAME, entry.getKey());
-
-                RSEFilter[] _filters = new RSEFilter[entry.getValue().size()];
-                entry.getValue().toArray(_filters);
-                createFilters(eventWriter, eventFactory, end, tab, _filters);
-
-                eventWriter.add(eventFactory.createEndElement("", "", FILTERPOOL));
-                eventWriter.add(end);
-
             }
 
-            eventWriter.add(eventFactory.createEndElement("", "", FILTERPOOLS));
-            eventWriter.add(end);
+            eventWriter.add(eventFactory.createEndDocument());
 
+            eventWriter.close();
+
+        } finally {
+            // See: OpenJDK Issue #JDK-8190919
+            // https://bugs.openjdk.java.net/browse/JDK-8190919
+            fileOutputStream.close();
         }
-
-        eventWriter.add(eventFactory.createEndDocument());
-
-        eventWriter.close();
-
-        // See: OpenJDK Issue #JDK-8190919
-        // https://bugs.openjdk.java.net/browse/JDK-8190919
-        fileOutputStream.close();
     }
 
     private static void createFilters(XMLEventWriter eventWriter, XMLEventFactory eventFactory, XMLEvent end, XMLEvent tab, RSEFilter[] filters)
@@ -162,63 +164,72 @@ public class XMLFilterHelper {
         ArrayList<RSEFilter> items = new ArrayList<RSEFilter>();
         ArrayList<String> filterStrings = null;
 
-        XMLInputFactory inputFactory = XMLInputFactory.newInstance();
+        XMLEventReader eventReader = AbstractBaseXmlHelper.createTolerantXMLEventReader(fromFile);
 
-        InputStream in = new FileInputStream(fromFile);
-        XMLEventReader eventReader = inputFactory.createXMLEventReader(in);
+        try {
 
-        RSEFilterPool pool = null;
-        if (singleFilterPool) {
-            pool = filterPool;
-        }
-        RSEFilter filter = null;
-        String lastElement = null;
+            RSEFilterPool pool = null;
+            if (singleFilterPool) {
+                pool = filterPool;
+            }
+            RSEFilter filter = null;
+            String lastElement = null;
+            StringBuilder elementData = new StringBuilder();
 
-        while (eventReader.hasNext()) {
+            while (eventReader.hasNext()) {
 
-            XMLEvent event = eventReader.nextEvent();
+                XMLEvent event = eventReader.nextEvent();
 
-            if (event.isStartElement()) {
-                if (event.asStartElement().getName().getLocalPart().equals(FILTERPOOL)) {
-                    lastElement = FILTERPOOL;
-                    pool = new RSEFilterPool();
-                    pool.setProfile(profile);
-                } else if (event.asStartElement().getName().getLocalPart().equals(FILTER)) {
-                    lastElement = FILTER;
-                    filter = new RSEFilter(true);
-                    filter.setFilterPool(pool);
-                } else if (event.asStartElement().getName().getLocalPart().equals(NAME)) {
-                    event = eventReader.nextEvent();
-                    if (lastElement.equals(FILTERPOOL)) {
-                        pool.setName(event.asCharacters().getData());
-                    } else if (lastElement.equals(FILTER)) {
-                        filter.setName(event.asCharacters().getData());
+                if (event.isStartElement()) {
+                    clearElementData(elementData);
+                    if (event.asStartElement().getName().getLocalPart().equals(FILTERPOOL)) {
+                        lastElement = FILTERPOOL;
+                        pool = new RSEFilterPool();
+                        pool.setProfile(profile);
+                    } else if (event.asStartElement().getName().getLocalPart().equals(FILTER)) {
+                        lastElement = FILTER;
+                        filter = new RSEFilter(true);
+                        filter.setFilterPool(pool);
+                    } else if (event.asStartElement().getName().getLocalPart().equals(FILTERSTRINGS)) {
+                        filterStrings = new ArrayList<String>();
                     }
-                } else if (event.asStartElement().getName().getLocalPart().equals(TYPE)) {
-                    event = eventReader.nextEvent();
-                    filter.setType(event.asCharacters().getData());
-                } else if (event.asStartElement().getName().getLocalPart().equals(FILTERSTRINGS)) {
-                    filterStrings = new ArrayList<String>();
-                } else if (event.asStartElement().getName().getLocalPart().equals(FILTERSTRING)) {
-                    event = eventReader.nextEvent();
-                    filterStrings.add(event.asCharacters().getData());
+                } else if (event.isCharacters()) {
+                    elementData.append(event.asCharacters().getData());
+                } else if (event.isEndElement()) {
+                    if (event.asEndElement().getName().getLocalPart().equals(NAME)) {
+                        if (lastElement.equals(FILTERPOOL)) {
+                            pool.setName(elementData.toString());
+                        } else if (lastElement.equals(FILTER)) {
+                            filter.setName(elementData.toString());
+                        }
+                    } else if (event.asEndElement().getName().getLocalPart().equals(TYPE)) {
+                        filter.setType(elementData.toString());
+                    } else if (event.asEndElement().getName().getLocalPart().equals(FILTERSTRING)) {
+                        filterStrings.add(elementData.toString());
+                    } else if (event.asEndElement().getName().getLocalPart().equals(FILTER)) {
+                        items.add(filter);
+                    } else if (event.asEndElement().getName().getLocalPart().equals(FILTERSTRINGS)) {
+                        String[] _filterStrings = new String[filterStrings.size()];
+                        filterStrings.toArray(_filterStrings);
+                        filter.setFilterStrings(_filterStrings);
+                    }
+                    clearElementData(elementData);
                 }
-            } else if (event.isEndElement()) {
-                if (event.asEndElement().getName().getLocalPart().equals(FILTER)) {
-                    items.add(filter);
-                } else if (event.asEndElement().getName().getLocalPart().equals(FILTERSTRINGS)) {
-                    String[] _filterStrings = new String[filterStrings.size()];
-                    filterStrings.toArray(_filterStrings);
-                    filter.setFilterStrings(_filterStrings);
-                }
+
             }
 
+        } finally {
+            eventReader.close();
         }
 
         RSEFilter[] filters = new RSEFilter[items.size()];
         items.toArray(filters);
 
         return filters;
+    }
+
+    private static void clearElementData(StringBuilder elementData) {
+        elementData.setLength(0);
     }
 
 }

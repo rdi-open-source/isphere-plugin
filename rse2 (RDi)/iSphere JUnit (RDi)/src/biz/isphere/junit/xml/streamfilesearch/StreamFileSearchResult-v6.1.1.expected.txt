@@ -1,0 +1,9 @@
+connectionName: CDDEA061692:GFD400
+searchString:   demo
+search Options:
+  matchOption:  ALL
+  showAllItems: true
+  searchArguments: 
+    demo (operator: 1, case-sensitive: *IGNORE, regularExpression: *STRING, fromColumn: 1, toColumn: 512)
+  search Results: 
+    streamFile: /home/raddatz/irpgunit/host/iRPGUnit/makefile    streamFile: /home/raddatz/irpgunit/host/iRPGUnit/QBUILD/A_README.TXT    streamFile: /home/raddatz/irpgunit/host/iRPGUnit/QEXAMPLE/RUPLUGINT1.RPGLE    streamFile: /home/raddatz/irpgunit/host/iRPGUnit/QUNITTEST/ASSERTT.RPGLE

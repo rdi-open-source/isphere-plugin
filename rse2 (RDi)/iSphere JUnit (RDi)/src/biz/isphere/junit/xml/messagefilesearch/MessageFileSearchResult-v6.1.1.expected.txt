@@ -1,0 +1,16 @@
+connectionName: CDDEA061692:GFD400
+searchString:   error
+search Options:
+  matchOption:  ALL
+  showAllItems: true
+  searchArguments: 
+    error (operator: 1, case-sensitive: *IGNORE, regularExpression: *STRING, fromColumn: 1, toColumn: 132)
+  search Results: 
+    messageFile: ISPHEREDVP/TEST#MSG
+    messageIds:
+        CAE0031: 'CALL to &1 failed due to an error.                                                                                                  '
+        CAE0035: '&1 Data type error in input. Enter data again.                                                                                      '
+    messageFile: ISPHEREDVP/TEST#MSG2
+    messageIds:
+        CAE0031: 'CALL to &1 failed due to an error.                                                                                                  '
+        CAE0035: '&1 Data type error in input. Enter data again.                                                                                      '

@@ -40,8 +40,13 @@ public class XMLPrettyPrintWriter extends AbstractBaseXmlHelper {
         this.currentState = State.UNKNOWN;
     }
 
+    /**
+     * Writes the XML declaration with the encoding, in which
+     * {@link AbstractBaseXmlHelper#createXMLStreamWriter(java.io.FileOutputStream)}
+     * writes.
+     */
     public void writeStartDocument() throws XMLStreamException {
-        writer.writeStartDocument();
+        writer.writeStartDocument(XML_ENCODING, XML_VERSION);
     }
 
     public void writeEndDocument() throws XMLStreamException {

@@ -1,0 +1,18 @@
+connectionName: CDDEA061692:GFD400
+searchString:   demo
+search Options:
+  matchOption:  ALL
+  showAllItems: true
+  searchArguments: 
+    demo (operator: 1, case-sensitive: *IGNORE, regularExpression: *STRING, fromColumn: 1, toColumn: 228)
+  search Results: 
+    member: RPGUNITDVP/QSRC.DEBUGGER (RPGLE)
+    statements:
+        13: 'ctl-opt main(demoDebugger) dftactgrp(*no) actgrp(*new);'
+        18: 'dcl-pr demoDebugger extpgm('DEBUGGER');'
+        27: 'dcl-proc demoDebugger;'
+    member: RPGUNITDVP/QSRC.IGNUNUSED (RPGLE)
+    statements:
+        12: 'ctl-opt main(demoIgnoreUnused) dftactgrp(*no) actgrp(*new);'
+        14: 'dcl-pr demoIgnoreUnused extpgm('IGNUNUSED');'
+        25: 'dcl-proc demoIgnoreUnused;'

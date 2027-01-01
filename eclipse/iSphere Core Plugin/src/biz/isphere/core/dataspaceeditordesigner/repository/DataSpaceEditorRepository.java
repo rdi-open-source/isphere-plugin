@@ -8,13 +8,9 @@
 
 package biz.isphere.core.dataspaceeditordesigner.repository;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileFilter;
-import java.io.FileOutputStream;
-import java.io.FileReader;
-import java.io.OutputStream;
-import java.net.URL;
+import java.io.InputStream;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
@@ -22,26 +18,15 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-import org.eclipse.core.runtime.FileLocator;
-
-import com.thoughtworks.xstream.XStream;
-import com.thoughtworks.xstream.io.xml.DomDriver;
-
 import biz.isphere.base.internal.FileHelper;
 import biz.isphere.base.internal.StringHelper;
 import biz.isphere.base.internal.UIHelper;
 import biz.isphere.core.ISpherePlugin;
 import biz.isphere.core.Messages;
-import biz.isphere.core.dataspaceeditordesigner.model.DBoolean;
-import biz.isphere.core.dataspaceeditordesigner.model.DDecimal;
 import biz.isphere.core.dataspaceeditordesigner.model.DEditor;
-import biz.isphere.core.dataspaceeditordesigner.model.DInteger;
-import biz.isphere.core.dataspaceeditordesigner.model.DLongInteger;
 import biz.isphere.core.dataspaceeditordesigner.model.DReferencedObject;
-import biz.isphere.core.dataspaceeditordesigner.model.DShortInteger;
-import biz.isphere.core.dataspaceeditordesigner.model.DText;
-import biz.isphere.core.dataspaceeditordesigner.model.DTinyInteger;
 import biz.isphere.core.dataspaceeditordesigner.model.DataSpaceEditorManager;
+import biz.isphere.core.dataspaceeditordesigner.model.xml.XMLRegistryHelper;
 import biz.isphere.core.internal.ISeries;
 import biz.isphere.core.internal.ObjectHelper;
 import biz.isphere.core.internal.RemoteObject;
@@ -49,6 +34,7 @@ import biz.isphere.core.internal.exception.DeleteFileException;
 import biz.isphere.core.internal.exception.SaveFileException;
 import biz.isphere.core.preferences.DoNotAskMeAgain;
 import biz.isphere.core.preferences.DoNotAskMeAgainDialog;
+import biz.isphere.core.xml.AbstractBaseXmlHelper;
 
 /**
  * Class that manages holds the available editors for 'data space objects'.
@@ -62,6 +48,16 @@ public final class DataSpaceEditorRepository {
 
     private static final String FILE_EXTENSION = "dtaspced";
 
+    private static final String EXAMPLES_LOCATION = "sample_dataSpaceEditors/"; //$NON-NLS-1$
+
+    /**
+     * Files of the example editors in the folder {@link #EXAMPLES_LOCATION} of
+     * the plug-in: TSTDTAARA1, HYBRID1, TSTUSRSPC1.
+     */
+    private static final String[] EXAMPLE_EDITORS = { "00e06f62-f4a8-49ef-ab60-7f59a8306924.dtaspced", //$NON-NLS-1$
+        "0ce657dc-b345-4300-957c-c7c177be6d1b.dtaspced", //$NON-NLS-1$
+        "65dad53b-ea5a-4a59-86bd-008623bccc6a.dtaspced" }; //$NON-NLS-1$
+
     /**
      * The instance of this Singleton class.
      */
@@ -69,6 +65,7 @@ public final class DataSpaceEditorRepository {
 
     private String repositoryLocation;
     private Map<String, DEditor> dEditors;
+    private boolean isLoaded;
     private DataSpaceEditorManager manager;
 
     private Date lastAskedTime;
@@ -207,10 +204,7 @@ public final class DataSpaceEditorRepository {
 
         try {
             file = new File(getFileName(dEditor));
-            FileOutputStream stream = new FileOutputStream(file);
-            serialize(dEditor, stream);
-            stream.flush();
-            stream.close();
+            XMLRegistryHelper.saveRegistryToXML(file, dEditor);
         } catch (Exception e) {
             ISpherePlugin.logError("*** Could not save data space editor " + getNameOrDescription(dEditor) + " to XML ***", e); //$NON-NLS-1$
             throw new SaveFileException(file);
@@ -240,70 +234,79 @@ public final class DataSpaceEditorRepository {
         return editorItems;
     }
 
+    /**
+     * Returns the editors of the repository. Loads them once; an editor file,
+     * that cannot be read, is skipped and named in the error log. Offers the
+     * example editors, if the repository has no editor file and the user was
+     * not asked since {@link #resetLastAsked()}.
+     */
     private Map<String, DEditor> getOrLoadEditors() {
 
-        if (dEditors.size() == 0) {
+        if (!isLoaded) {
             dEditors = loadEditors(getRepositoryLocation());
-            if (dEditors.size() == 0) {
-                if (lastAskedTime == null) {
+            isLoaded = true;
+        }
 
-                    lastAskedTime = Calendar.getInstance().getTime();
+        if (dEditors.size() == 0 && lastAskedTime == null && !hasEditorFiles(getRepositoryLocation())) {
 
-                    Boolean createExampleDataSpaceEditorsConfirmed = DoNotAskMeAgainDialog.openConfirm(UIHelper.getActiveShell(),
-                        DoNotAskMeAgain.CONFIRM_CREATE_EXAMPLE_DATA_SPACE_EDITORS, Messages.Create_example_data_space_editors);
+            lastAskedTime = Calendar.getInstance().getTime();
 
-                    if (createExampleDataSpaceEditorsConfirmed) {
-                        loadExampleEditors();
-                    }
-                }
+            Boolean createExampleDataSpaceEditorsConfirmed = DoNotAskMeAgainDialog.openConfirm(UIHelper.getActiveShell(),
+                DoNotAskMeAgain.CONFIRM_CREATE_EXAMPLE_DATA_SPACE_EDITORS, Messages.Create_example_data_space_editors);
+
+            if (createExampleDataSpaceEditorsConfirmed) {
+                loadExampleEditors();
             }
         }
 
         return dEditors;
     }
 
+    /**
+     * Loads the example editors from the plug-in, one by one, and saves them to
+     * the repository.
+     */
     private void loadExampleEditors() {
 
-        try {
+        for (String exampleEditor : EXAMPLE_EDITORS) {
+            try {
 
-            // Load editors and save them to xml.
-            Map<String, DEditor> dExampleEditors = loadEditors(getExamplesLocation());
-            for (DEditor dEditor : dExampleEditors.values()) {
+                DEditor dEditor = loadExampleEditor(EXAMPLES_LOCATION + exampleEditor);
                 saveToXml(dEditor);
+                dEditors.put(dEditor.getKey(), dEditor);
+
+            } catch (Exception e) {
+                ISpherePlugin.logError("*** Failed loading data space example editor: " + exampleEditor + " ***", e); //$NON-NLS-1$ //$NON-NLS-2$
             }
-
-            dEditors.putAll(dExampleEditors);
-
-        } catch (Exception e) {
-            ISpherePlugin.logError("*** Failed loading data space example editors ***", e); //$NON-NLS-1$
         }
     }
 
-    private String getExamplesLocation() {
+    private DEditor loadExampleEditor(String resourceName) throws Exception {
 
-        try {
-            URL resourceUrl = getClass().getClassLoader().getResource("sample_dataSpaceEditors");
-            return FileLocator.toFileURL(resourceUrl).getPath();
-        } catch (Exception e) {
-            ISpherePlugin.logError("*** Failed getting location of data space example editors ***", e); //$NON-NLS-1$
+        InputStream inputStream = getClass().getClassLoader().getResourceAsStream(resourceName);
+        if (inputStream == null) {
+            throw new Exception("Resource not found: " + resourceName); //$NON-NLS-1$
         }
 
-        return null;
+        try {
+            return XMLRegistryHelper.loadRegistryFromXML(inputStream);
+        } finally {
+            AbstractBaseXmlHelper.closeQuietly(inputStream);
+        }
     }
 
     private Map<String, DEditor> loadEditors(String repositoryPath) {
 
         Map<String, DEditor> dEditors = new HashMap<String, DEditor>();
 
-        FileFilter filter = new DynamicDialogFileFilter();
-        File[] dEditorFiles = new File(repositoryPath).listFiles(filter);
+        File[] dEditorFiles = listEditorFiles(repositoryPath);
         if (dEditorFiles == null) {
             return dEditors;
         }
 
         for (File dEditorFile : dEditorFiles) {
             DEditor dialog = loadFromXml(dEditorFile);
-            if (!dEditors.containsKey(dialog.getKey())) {
+            if (dialog != null && !dEditors.containsKey(dialog.getKey())) {
                 dEditors.put(dialog.getKey(), dialog);
             }
         }
@@ -311,26 +314,39 @@ public final class DataSpaceEditorRepository {
         return dEditors;
     }
 
+    private boolean hasEditorFiles(String repositoryPath) {
+
+        File[] dEditorFiles = listEditorFiles(repositoryPath);
+        if (dEditorFiles == null || dEditorFiles.length == 0) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private File[] listEditorFiles(String repositoryPath) {
+
+        FileFilter filter = new DynamicDialogFileFilter();
+        return new File(repositoryPath).listFiles(filter);
+    }
+
     private String getRepositoryLocation() {
         FileHelper.ensureDirectory(repositoryLocation);
         return repositoryLocation;
     }
 
+    /**
+     * Loads an editor from its file.
+     * 
+     * @param file - file of the editor
+     * @return the editor or <code>null</code>, if the file cannot be read
+     */
     private DEditor loadFromXml(File file) {
 
         try {
-            BufferedReader reader = new BufferedReader(new FileReader(file));
-            String line;
-            StringBuffer xml = new StringBuffer();
-            while ((line = reader.readLine()) != null) {
-                xml.append(line);
-            }
-            reader.close();
-
-            return (DEditor)getXStream().fromXML(xml.toString());
-
+            return XMLRegistryHelper.loadRegistryFromXML(file);
         } catch (Exception e) {
-            ISpherePlugin.logError("*** Could not load XML of data space editor from file: " + getPath(file) + " ***", e);
+            ISpherePlugin.logError("*** Could not load XML of data space editor from file: " + getPath(file) + " ***", e); //$NON-NLS-1$ //$NON-NLS-2$
             return null;
         }
     }
@@ -343,26 +359,6 @@ public final class DataSpaceEditorRepository {
                 throw new DeleteFileException(dEditorFile);
             }
         }
-    }
-
-    private void serialize(DEditor dEditor, OutputStream stream) {
-        XStream xstream = getXStream();
-        xstream.toXML(dEditor, stream);
-    }
-
-    private XStream getXStream() {
-        XStream xstream = new XStream(new DomDriver());
-        xstream.autodetectAnnotations(true);
-        xstream.alias("dialog", DEditor.class);
-        xstream.alias("referencedBy", DReferencedObject.class);
-        xstream.alias("boolean", DBoolean.class);
-        xstream.alias("longInt", DLongInteger.class);
-        xstream.alias("integer", DInteger.class);
-        xstream.alias("shortInt", DShortInteger.class);
-        xstream.alias("tinyInt", DTinyInteger.class);
-        xstream.alias("text", DText.class);
-        xstream.alias("decimal", DDecimal.class);
-        return xstream;
     }
 
     private String getNameOrDescription(DEditor dEditor) {

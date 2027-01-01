@@ -10,6 +10,7 @@ package biz.isphere.core.dataspaceeditordesigner.model.xml;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 
 import javax.xml.stream.XMLStreamException;
 
@@ -26,6 +27,7 @@ import biz.isphere.core.dataspaceeditordesigner.model.DText;
 import biz.isphere.core.dataspaceeditordesigner.model.DTinyInteger;
 import biz.isphere.core.search.xml.AbstractXmlSearchHelper;
 import biz.isphere.core.xml.XMLPrettyPrintWriter;
+import biz.isphere.core.xml.XmlParser;
 
 public class XMLRegistryHelper extends AbstractXmlSearchHelper {
 
@@ -36,22 +38,50 @@ public class XMLRegistryHelper extends AbstractXmlSearchHelper {
     private static final String REFERENCED_BY = "entry";
     private static final String REFERENCED_BY_ITEM = "referencedBy";
 
+    /**
+     * Loads a data space editor from a file, that iSphere or XStream 1.4.7
+     * wrote.
+     *
+     * @param fromFile - file of the editor
+     * @return the editor
+     * @throws Exception - the file could not be read
+     */
+    public static DEditor loadRegistryFromXML(File fromFile) throws Exception {
+        return (DEditor)new XmlParser().parse(fromFile, new DataSpaceEditorRepositoryCallback(), new DEditor());
+    }
+
+    /**
+     * Loads a data space editor from a stream, that iSphere or XStream 1.4.7
+     * wrote. The stream is read to its end, but not closed.
+     *
+     * @param inputStream - stream with the editor
+     * @return the editor
+     * @throws Exception - the stream could not be read
+     */
+    public static DEditor loadRegistryFromXML(InputStream inputStream) throws Exception {
+        return (DEditor)new XmlParser().parse(inputStream, new DataSpaceEditorRepositoryCallback(), new DEditor());
+    }
+
     public static void saveRegistryToXML(File toFile, DEditor dEditor) throws Exception {
 
         FileOutputStream fileOutputStream = new FileOutputStream(toFile);
 
-        XMLPrettyPrintWriter eventWriter = createXMLStreamWriter(fileOutputStream);
+        try {
 
-        eventWriter.writeStartDocument();
+            XMLPrettyPrintWriter eventWriter = createXMLStreamWriter(fileOutputStream);
 
-        writeDEditor(eventWriter, dEditor);
+            eventWriter.writeStartDocument();
 
-        eventWriter.writeEndDocument();
+            writeDEditor(eventWriter, dEditor);
 
-        eventWriter.flush();
-        eventWriter.close();
+            eventWriter.writeEndDocument();
 
-        fileOutputStream.close();
+            eventWriter.flush();
+            eventWriter.close();
+
+        } finally {
+            fileOutputStream.close();
+        }
     }
 
     private static void writeDEditor(XMLPrettyPrintWriter eventWriter, DEditor dEditor) throws XMLStreamException {

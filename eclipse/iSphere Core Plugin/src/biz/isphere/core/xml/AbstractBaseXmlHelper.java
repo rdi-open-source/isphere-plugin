@@ -8,16 +8,29 @@
 
 package biz.isphere.core.xml;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.Closeable;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.StringReader;
+import java.io.UnsupportedEncodingException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
+import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CodingErrorAction;
 import java.sql.Timestamp;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import javax.xml.stream.XMLEventReader;
 import javax.xml.stream.XMLInputFactory;
@@ -34,16 +47,228 @@ import biz.isphere.core.search.MatchOption;
 
 public abstract class AbstractBaseXmlHelper {
 
+    /**
+     * Encoding of the XML files, that iSphere writes.
+     */
+    public static final String XML_ENCODING = "UTF-8"; //$NON-NLS-1$
+
+    public static final String XML_VERSION = "1.0"; //$NON-NLS-1$
+
     private static final String CUSTOM_FORMAT_STRING = "yyyy-MM-dd HH:mm:ss.S";
+
+    private static final String XML_DECLARATION_START = "<?xml"; //$NON-NLS-1$
+    private static final String XML_DECLARATION_END = "?>"; //$NON-NLS-1$
+    private static final Pattern ENCODING_PSEUDO_ATTRIBUTE = Pattern.compile("\\sencoding\\s*="); //$NON-NLS-1$
+    private static final int MAX_XML_DECLARATION_LENGTH = 200;
+    private static final String HEAD_CHARSET = "ISO-8859-1"; //$NON-NLS-1$
+    private static final String NATIVE_ENCODING = "native.encoding"; //$NON-NLS-1$
+    private static final String SUN_JNU_ENCODING = "sun.jnu.encoding"; //$NON-NLS-1$
 
     private static SimpleDateFormat timestampFormat = new SimpleDateFormat(CUSTOM_FORMAT_STRING);
 
+    private static volatile String fallbackCharsetName;
+
+    /**
+     * Returns a reader for an XML file, that iSphere or XStream wrote. See
+     * {@link #createTolerantXMLEventReader(InputStream)}.
+     */
     protected static XMLEventReader createXMLEventReader(File file) throws FileNotFoundException, XMLStreamException {
+        return createTolerantXMLEventReader(file);
+    }
+
+    /**
+     * Returns a reader for an XML file, that iSphere or XStream wrote. See
+     * {@link #createTolerantXMLEventReader(InputStream)}.
+     *
+     * @param file - XML file
+     * @return reader of the XML events of the file
+     * @throws FileNotFoundException - the file does not exist
+     * @throws XMLStreamException - the file could not be read
+     */
+    public static XMLEventReader createTolerantXMLEventReader(File file) throws FileNotFoundException, XMLStreamException {
+
+        InputStream inputStream = new FileInputStream(file);
+        try {
+            return createTolerantXMLEventReader(inputStream);
+        } finally {
+            closeQuietly(inputStream);
+        }
+    }
+
+    /**
+     * Returns a reader for an XML document, that iSphere or XStream wrote. The
+     * reader reads the whole stream, but does not close it.
+     * <p>
+     * A document with a byte order mark or with an encoding in its XML
+     * declaration is read as the XML parser reads it. A document without, that
+     * XStream 1.4.7 wrote (no XML declaration) or iSphere 6.1.2 to 6.3
+     * (declaration without encoding), is read as UTF-8, if it is valid UTF-8,
+     * else with the charset of the platform, in which these versions wrote it.
+     *
+     * @param inputStream - stream with the XML document
+     * @return reader of the XML events of the document
+     * @throws XMLStreamException - the document could not be read
+     */
+    public static XMLEventReader createTolerantXMLEventReader(InputStream inputStream) throws XMLStreamException {
+
+        byte[] bytes;
+        try {
+            bytes = readAllBytes(inputStream);
+        } catch (IOException e) {
+            throw new XMLStreamException(e);
+        }
 
         XMLInputFactory inputFactory = XMLInputFactory.newInstance();
-        XMLEventReader eventReader = inputFactory.createXMLEventReader(new FileInputStream(file));
 
-        return eventReader;
+        if (hasByteOrderMark(bytes) || hasDeclaredEncoding(bytes)) {
+            return inputFactory.createXMLEventReader(new ByteArrayInputStream(bytes));
+        }
+
+        return inputFactory.createXMLEventReader(new StringReader(decodeUndeclared(bytes)));
+    }
+
+    /**
+     * Sets the charset, that reads XML documents without declared encoding,
+     * that are not valid UTF-8. For unit tests, that must not depend on the
+     * platform.
+     *
+     * @param charsetName - name of the charset or <code>null</code> for the
+     *        charset of the platform
+     */
+    public static void setFallbackCharset(String charsetName) {
+        fallbackCharsetName = charsetName;
+    }
+
+    /**
+     * Returns the charset, that reads XML documents without declared encoding,
+     * that are not valid UTF-8: the charset of the platform, in which XStream
+     * 1.4.7 and the XML writers of iSphere 6.1.2 to 6.3 wrote them. Since Java
+     * 18 the default charset is UTF-8 and "native.encoding" (Java 17+) names
+     * the charset of the platform. Before, "sun.jnu.encoding" names it, also if
+     * RDi was started with another "file.encoding", e.g. UTF-8.
+     */
+    private static String getFallbackCharset() {
+
+        if (fallbackCharsetName != null) {
+            return fallbackCharsetName;
+        }
+
+        String nativeEncoding = getSupportedCharsetProperty(NATIVE_ENCODING);
+        if (nativeEncoding != null) {
+            return nativeEncoding;
+        }
+
+        String jnuEncoding = getSupportedCharsetProperty(SUN_JNU_ENCODING);
+        if (jnuEncoding != null) {
+            return jnuEncoding;
+        }
+
+        return Charset.defaultCharset().name();
+    }
+
+    private static String getSupportedCharsetProperty(String key) {
+
+        String charsetName = System.getProperty(key);
+        if (charsetName == null) {
+            return null;
+        }
+
+        try {
+            if (Charset.isSupported(charsetName)) {
+                return charsetName;
+            }
+        } catch (IllegalArgumentException e) {
+            // Illegal charset name.
+        }
+
+        return null;
+    }
+
+    private static String decodeUndeclared(byte[] bytes) throws XMLStreamException {
+
+        CharsetDecoder utf8Decoder = Charset.forName(XML_ENCODING).newDecoder();
+        utf8Decoder.onMalformedInput(CodingErrorAction.REPORT);
+        utf8Decoder.onUnmappableCharacter(CodingErrorAction.REPORT);
+
+        try {
+            return utf8Decoder.decode(ByteBuffer.wrap(bytes)).toString();
+        } catch (CharacterCodingException e) {
+            try {
+                return new String(bytes, getFallbackCharset());
+            } catch (UnsupportedEncodingException e2) {
+                throw new XMLStreamException(e2);
+            }
+        }
+    }
+
+    private static boolean hasByteOrderMark(byte[] bytes) {
+
+        if (bytes.length >= 3 && (bytes[0] & 0xFF) == 0xEF && (bytes[1] & 0xFF) == 0xBB && (bytes[2] & 0xFF) == 0xBF) {
+            return true; // UTF-8
+        }
+
+        if (bytes.length >= 2) {
+            int first = bytes[0] & 0xFF;
+            int second = bytes[1] & 0xFF;
+            if ((first == 0xFE && second == 0xFF) || (first == 0xFF && second == 0xFE)) {
+                return true; // UTF-16
+            }
+        }
+
+        return false;
+    }
+
+    private static boolean hasDeclaredEncoding(byte[] bytes) {
+
+        String head;
+        try {
+            head = new String(bytes, 0, Math.min(bytes.length, MAX_XML_DECLARATION_LENGTH), HEAD_CHARSET);
+        } catch (UnsupportedEncodingException e) {
+            return false;
+        }
+
+        if (!head.startsWith(XML_DECLARATION_START)) {
+            return false;
+        }
+
+        int end = head.indexOf(XML_DECLARATION_END);
+        if (end < 0) {
+            return false;
+        }
+
+        return ENCODING_PSEUDO_ATTRIBUTE.matcher(head.substring(0, end)).find();
+    }
+
+    private static byte[] readAllBytes(InputStream inputStream) throws IOException {
+
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        int count;
+        while ((count = inputStream.read(buffer)) != -1) {
+            outputStream.write(buffer, 0, count);
+        }
+
+        return outputStream.toByteArray();
+    }
+
+    /**
+     * Closes a stream and ignores an error, e.g. in a <i>finally</i> block,
+     * where the error must not hide the one, that ended the work with the
+     * stream.
+     *
+     * @param closeable - stream to close, may be <code>null</code>
+     */
+    public static void closeQuietly(Closeable closeable) {
+
+        if (closeable == null) {
+            return;
+        }
+
+        try {
+            closeable.close();
+        } catch (IOException e) {
+            // Ignore the error.
+        }
     }
 
     public static boolean isStartElement(XMLEvent event) {
@@ -179,7 +404,7 @@ public abstract class AbstractBaseXmlHelper {
     protected static XMLPrettyPrintWriter createXMLStreamWriter(FileOutputStream fileOutputStream) throws FileNotFoundException, XMLStreamException {
 
         XMLOutputFactory outputFactory = XMLOutputFactory.newInstance();
-        XMLStreamWriter streamWriter = outputFactory.createXMLStreamWriter(fileOutputStream);
+        XMLStreamWriter streamWriter = outputFactory.createXMLStreamWriter(fileOutputStream, XML_ENCODING);
 
         return new XMLPrettyPrintWriter(streamWriter);
     }

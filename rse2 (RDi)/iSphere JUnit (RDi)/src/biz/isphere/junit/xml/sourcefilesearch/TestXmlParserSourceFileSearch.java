@@ -11,111 +11,85 @@ package biz.isphere.junit.xml.sourcefilesearch;
 import static org.junit.Assert.assertEquals;
 
 import java.io.File;
-import java.io.FileNotFoundException;
-import java.net.URL;
-import java.nio.file.Paths;
 
-import javax.xml.stream.XMLStreamException;
-
+import org.junit.After;
 import org.junit.Test;
 
-import biz.isphere.core.internal.exception.LoadFileException;
 import biz.isphere.core.sourcefilesearch.SearchResultTabFolder;
 import biz.isphere.core.sourcefilesearch.xml.SourceFileSearchCallback;
 import biz.isphere.core.sourcefilesearch.xml.XMLSearchHelper;
+import biz.isphere.core.xml.AbstractBaseXmlHelper;
 import biz.isphere.core.xml.XmlParser;
-import biz.isphere.core.xml.XmlParserException;
+import biz.isphere.junit.xml.XmlTestResources;
 
+/**
+ * Reads and writes the results of the Source File Search without XStream.
+ * <p>
+ * Fixture SourceFileSearchResult-v6.1.1.srcfsr: result of iSphere 6.1.1,
+ * written by XStream 1.4.7. Its expected values in
+ * SourceFileSearchResult-v6.1.1.expected.txt are its toString(), read by
+ * XStream 1.4.7 on Java 8 (IBM J9, RDi 9.6) before XStream was removed.
+ * <p>
+ * Fixtures with the line "// Gr&uuml;&szlig;e &euro;" in Cp1252, like RDi 9.6
+ * and 9.8 on Windows wrote them:
+ * SourceFileSearchResult-xstream147-cp1252.srcfsr, written by XStream 1.4.7 on
+ * Java 8 (IBM J9) like iSphere before 6.1.2 (no XML declaration), and
+ * SourceFileSearchResult-writer612-cp1252.srcfsr, written by the XML writer of
+ * iSphere 6.1.2 to 6.3 on Java 11 (Semeru, RDi 9.8), with a declaration without
+ * encoding.
+ */
 public class TestXmlParserSourceFileSearch {
 
-    public static void main(String[] args) throws Exception {
+    private static final String PATH = "biz/isphere/junit/xml/sourcefilesearch/";
 
-        TestXmlParserSourceFileSearch main = new TestXmlParserSourceFileSearch();
-        main.testXmlParser();
+    private static final String V611 = PATH + "SourceFileSearchResult-v6.1.1.srcfsr";
+    private static final String V611_EXPECTED = PATH + "SourceFileSearchResult-v6.1.1.expected.txt";
+    private static final String XSTREAM_CP1252 = PATH + "SourceFileSearchResult-xstream147-cp1252.srcfsr";
+    private static final String WRITER612_CP1252 = PATH + "SourceFileSearchResult-writer612-cp1252.srcfsr";
+
+    private static final String LINE = "// Gr\u00fc\u00dfe \u20ac";
+
+    @After
+    public void resetFallbackCharset() {
+        AbstractBaseXmlHelper.setFallbackCharset(null);
     }
 
     @Test
     public void testXmlParser() throws Exception {
 
-        log("Testing Source File Search...\n");
+        String expected = XmlTestResources.readExpected(V611_EXPECTED);
 
-        String path = getPathToXmlFile("biz/isphere/junit/xml/sourcefilesearch", "SourceFileSearchResult-v6.1.1.srcfsr");
+        SearchResultTabFolder searchResult = parse(XmlTestResources.getFile(V611));
+        assertEquals(expected, searchResult.toString());
 
-        SearchResultTabFolder newObject = parseWithNewParser(path);
-        SearchResultTabFolder oldObject = parseWithOldParser(path);
-
-        assertEquals(newObject.toString(), oldObject.toString());
-
-        File resourcePath = new File(path).getParentFile();
-        String newObjectWritePath = new File(resourcePath, "SourceFileSearchResult-v6.1.2_new-writer.xml").getAbsolutePath();
-        writeWithNewWriter(newObjectWritePath, newObject);
-
-        String oldObjectWritePath = new File(resourcePath, "SourceFileSearchResult-v6.1.2_old-writer.xml").getAbsolutePath();
-        writeWithOldWriter(oldObjectWritePath, newObject);
-
-        SearchResultTabFolder newObjectWithOldParser = parseWithOldParser(newObjectWritePath);
-        SearchResultTabFolder oldObjectWithNewParser = parseWithNewParser(newObjectWritePath);
-
-        assertEquals(oldObjectWithNewParser.toString(), newObjectWithOldParser.toString());
-
-        System.out.println("\n*** ...Source File Search successfully finished. ***");
-    }
-
-    private SearchResultTabFolder parseWithNewParser(String path) throws FileNotFoundException, XMLStreamException, XmlParserException {
-
-        log("Parsing with new parser...");
-
-        XmlParser xmlParser = new XmlParser();
-        SearchResultTabFolder object1 = (SearchResultTabFolder)xmlParser.parse(new File(path), new SourceFileSearchCallback(),
-            new SearchResultTabFolder());
-        return object1;
-    }
-
-    private SearchResultTabFolder parseWithOldParser(String path) throws LoadFileException {
-
-        log("Parsing with old parser...");
-
-        SearchResultManagerXStream manager = new SearchResultManagerXStream();
-        SearchResultTabFolder object2 = manager.loadFromXml(path);
-
-        return object2;
-    }
-
-    private void writeWithNewWriter(String path, SearchResultTabFolder object1) throws Exception {
-
-        log("Writing with new XML writer...");
-
-        File outputFile = new File(path);
-        if (!outputFile.exists()) {
-            outputFile.createNewFile();
+        File file = XmlTestResources.createTempFile("TestXmlParserSourceFileSearch", ".srcfsr");
+        try {
+            XMLSearchHelper.saveSearchResultToXML(file, searchResult);
+            assertEquals(expected, parse(file).toString());
+        } finally {
+            file.delete();
         }
-
-        XMLSearchHelper.saveSearchResultToXML(outputFile, object1);
     }
 
-    private void writeWithOldWriter(String path, SearchResultTabFolder object2) throws Exception {
+    @Test
+    public void testResultOfXStreamInCp1252() throws Exception {
 
-        log("Writing with old XML writer...");
+        AbstractBaseXmlHelper.setFallbackCharset("windows-1252");
 
-        SearchResultManagerXStream manager = new SearchResultManagerXStream();
-        manager.saveToXml(path, object2);
+        SearchResultTabFolder searchResult = parse(XmlTestResources.getFile(XSTREAM_CP1252));
+        assertEquals(LINE, searchResult.getTabs()[0].getSearchResult()[0].getStatements()[0].getLine());
     }
 
-    private void log(String message) {
-        System.out.println(message);
+    @Test
+    public void testResultOfWriter612InCp1252() throws Exception {
+
+        AbstractBaseXmlHelper.setFallbackCharset("windows-1252");
+
+        SearchResultTabFolder searchResult = parse(XmlTestResources.getFile(WRITER612_CP1252));
+        assertEquals(LINE, searchResult.getTabs()[0].getSearchResult()[0].getStatements()[0].getLine());
     }
 
-    private String getPathToXmlFile(String packageName, String resourceName) throws Exception {
-
-        String resourcePath = packageName + "/" + resourceName;
-
-        URL res = getClass().getClassLoader().getResource(resourcePath);
-
-        if (res != null) {
-            String absolutePath = Paths.get(res.toURI()).toFile().getAbsolutePath();
-            return absolutePath;
-        } else {
-            throw new FileNotFoundException("Resource not found: " + resourcePath);
-        }
+    private SearchResultTabFolder parse(File file) throws Exception {
+        return (SearchResultTabFolder)new XmlParser().parse(file, new SourceFileSearchCallback(), new SearchResultTabFolder());
     }
 }

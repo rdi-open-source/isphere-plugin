@@ -67,51 +67,55 @@ public class XMLUserActionHelper extends AbstractXmlHelper {
         Arrays.sort(userActions, new UserActionXmlComparator());
 
         FileOutputStream fileOutputStream = new FileOutputStream(toFile);
-        
-        XMLPrettyPrintWriter streamWriter = createXMLStreamWriter(fileOutputStream);
 
-        streamWriter.writeStartDocument();
+        try {
 
-        startContainer(streamWriter, CURRENT_VERSION);
+            XMLPrettyPrintWriter streamWriter = createXMLStreamWriter(fileOutputStream);
 
-        streamWriter.writeStartElement(DOMAINS);
+            streamWriter.writeStartDocument();
 
-        Map<RSEDomain, List<RSEUserAction>> _pools = new TreeMap<RSEDomain, List<RSEUserAction>>();
-        for (int idx = 0; idx < userActions.length; idx++) {
-            RSEDomain _domain = userActions[idx].getDomain();
-            List<RSEUserAction> _userActions = (List<RSEUserAction>)_pools.get(_domain);
-            if (_userActions == null) {
-                _userActions = new LinkedList<RSEUserAction>();
-                _pools.put(_domain, _userActions);
+            startContainer(streamWriter, CURRENT_VERSION);
+
+            streamWriter.writeStartElement(DOMAINS);
+
+            Map<RSEDomain, List<RSEUserAction>> _pools = new TreeMap<RSEDomain, List<RSEUserAction>>();
+            for (int idx = 0; idx < userActions.length; idx++) {
+                RSEDomain _domain = userActions[idx].getDomain();
+                List<RSEUserAction> _userActions = _pools.get(_domain);
+                if (_userActions == null) {
+                    _userActions = new LinkedList<RSEUserAction>();
+                    _pools.put(_domain, _userActions);
+                }
+                _userActions.add(userActions[idx]);
             }
-            _userActions.add(userActions[idx]);
-        }
 
-        for (Map.Entry<RSEDomain, List<RSEUserAction>> entry : _pools.entrySet()) {
+            for (Map.Entry<RSEDomain, List<RSEUserAction>> entry : _pools.entrySet()) {
 
-            streamWriter.writeStartElement(DOMAIN);
+                streamWriter.writeStartElement(DOMAIN);
 
-            createNode(streamWriter, DOMAIN_TYPE, integerToXml(entry.getKey().getDomainType()));
-            createNode(streamWriter, DOMAIN_NAME, entry.getKey().getName());
+                createNode(streamWriter, DOMAIN_TYPE, integerToXml(entry.getKey().getDomainType()));
+                createNode(streamWriter, DOMAIN_NAME, entry.getKey().getName());
 
-            RSEUserAction[] _userActions = new RSEUserAction[entry.getValue().size()];
-            entry.getValue().toArray(_userActions);
-            createUserActions(streamWriter, _userActions);
+                RSEUserAction[] _userActions = new RSEUserAction[entry.getValue().size()];
+                entry.getValue().toArray(_userActions);
+                createUserActions(streamWriter, _userActions);
+
+                streamWriter.writeEndElement();
+
+            }
 
             streamWriter.writeEndElement();
 
+            endContainer(streamWriter);
+
+            streamWriter.writeEndDocument();
+
+            streamWriter.flush();
+            streamWriter.close();
+
+        } finally {
+            fileOutputStream.close();
         }
-
-        streamWriter.writeEndElement();
-
-        endContainer(streamWriter);
-
-        streamWriter.writeEndDocument();
-
-        streamWriter.flush();
-        streamWriter.close();
-
-        fileOutputStream.close();
     }
 
     private static void createUserActions(XMLPrettyPrintWriter streamWriter, RSEUserAction[] userActions) throws XMLStreamException {

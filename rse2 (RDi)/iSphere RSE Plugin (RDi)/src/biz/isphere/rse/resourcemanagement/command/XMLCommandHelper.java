@@ -58,64 +58,68 @@ public class XMLCommandHelper extends AbstractXmlHelper {
         Arrays.sort(commands, new CommandXmlComparator());
 
         FileOutputStream fileOutputStream = new FileOutputStream(toFile);
-        
-        XMLPrettyPrintWriter streamWriter = createXMLStreamWriter(fileOutputStream);
 
-        streamWriter.writeStartDocument();
+        try {
 
-        if (singleCompileType) {
+            XMLPrettyPrintWriter streamWriter = createXMLStreamWriter(fileOutputStream);
 
-            startContainer(streamWriter, CURRENT_VERSION);
+            streamWriter.writeStartDocument();
 
-            createCommands(streamWriter, commands);
+            if (singleCompileType) {
 
-            endContainer(streamWriter);
+                startContainer(streamWriter, CURRENT_VERSION);
 
-        } else {
+                createCommands(streamWriter, commands);
 
-            startContainer(streamWriter, CURRENT_VERSION);
+                endContainer(streamWriter);
 
-            streamWriter.writeStartElement(COMPILE_TYPES);
+            } else {
 
-            Map<String, List<RSECommand>> _pools = new TreeMap<String, List<RSECommand>>();
-            for (int idx = 0; idx < commands.length; idx++) {
-                String _pool = commands[idx].getCompileType().getType();
-                List<RSECommand> _commands = (List<RSECommand>)_pools.get(_pool);
-                if (_commands == null) {
-                    _commands = new LinkedList<RSECommand>();
-                    _pools.put(_pool, _commands);
+                startContainer(streamWriter, CURRENT_VERSION);
+
+                streamWriter.writeStartElement(COMPILE_TYPES);
+
+                Map<String, List<RSECommand>> _pools = new TreeMap<String, List<RSECommand>>();
+                for (int idx = 0; idx < commands.length; idx++) {
+                    String _pool = commands[idx].getCompileType().getType();
+                    List<RSECommand> _commands = _pools.get(_pool);
+                    if (_commands == null) {
+                        _commands = new LinkedList<RSECommand>();
+                        _pools.put(_pool, _commands);
+                    }
+                    _commands.add(commands[idx]);
                 }
-                _commands.add(commands[idx]);
-            }
 
-            for (Map.Entry<String, List<RSECommand>> entry : _pools.entrySet()) {
+                for (Map.Entry<String, List<RSECommand>> entry : _pools.entrySet()) {
 
-                streamWriter.writeStartElement(COMPILE_TYPE);
+                    streamWriter.writeStartElement(COMPILE_TYPE);
 
-                createNode(streamWriter, COMPILE_TYPE_TYPE, entry.getKey());
+                    createNode(streamWriter, COMPILE_TYPE_TYPE, entry.getKey());
 
-                RSECommand[] _commands = new RSECommand[entry.getValue().size()];
-                entry.getValue().toArray(_commands);
-                createCommands(streamWriter, _commands);
+                    RSECommand[] _commands = new RSECommand[entry.getValue().size()];
+                    entry.getValue().toArray(_commands);
+                    createCommands(streamWriter, _commands);
+
+                    streamWriter.writeEndElement();
+
+                }
 
                 streamWriter.writeEndElement();
 
+                endContainer(streamWriter);
+
             }
 
-            streamWriter.writeEndElement();
+            streamWriter.writeEndDocument();
 
-            endContainer(streamWriter);
+            streamWriter.flush();
+            streamWriter.close();
 
+        } finally {
+            // See: OpenJDK Issue #JDK-8190919
+            // https://bugs.openjdk.java.net/browse/JDK-8190919
+            fileOutputStream.close();
         }
-
-        streamWriter.writeEndDocument();
-
-        streamWriter.flush();
-        streamWriter.close();
-
-        // See: OpenJDK Issue #JDK-8190919
-        // https://bugs.openjdk.java.net/browse/JDK-8190919
-        fileOutputStream.close();
     }
 
     private static void createCommands(XMLPrettyPrintWriter streamWriter, RSECommand[] commands) throws XMLStreamException {

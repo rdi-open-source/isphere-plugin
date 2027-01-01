@@ -10,8 +10,6 @@ package biz.isphere.core.dataspaceeditordesigner.model;
 
 import java.io.Serializable;
 
-import com.thoughtworks.xstream.annotations.XStreamOmitField;
-
 @SuppressWarnings("serial")
 public class DReferencedObject implements Comparable<DReferencedObject>, Serializable {
 
@@ -20,7 +18,6 @@ public class DReferencedObject implements Comparable<DReferencedObject>, Seriali
     private String type;
     private boolean isDefault;
 
-    @XStreamOmitField
     private DEditor parent;
 
     public DReferencedObject() {

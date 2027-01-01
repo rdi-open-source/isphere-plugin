@@ -14,11 +14,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 
+import com.ibm.as400.access.AS400;
+
 import biz.isphere.base.internal.SqlHelper;
 import biz.isphere.core.ibmi.contributions.extension.handler.IBMiHostContributionsHandler;
-
-import com.ibm.as400.access.AS400;
-import com.thoughtworks.xstream.annotations.XStreamOmitField;
 
 public class SearchResult {
 
@@ -30,7 +29,6 @@ public class SearchResult {
     private String description;
     private SearchResultMessageId[] messageIds;
 
-    @XStreamOmitField
     private AS400 as400;
 
     public SearchResult() {
@@ -115,8 +113,9 @@ public class SearchResult {
 
         try {
 
-            preparedStatementSelect = jdbcConnection.prepareStatement("SELECT * FROM " + sqlHelper.getObjectName(iSphereLibrary, "XFNDSTRO")
-                + " WHERE XOHDL = ? ORDER BY XOHDL, XOLIB, XOMSGF", ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_READ_ONLY);
+            preparedStatementSelect = jdbcConnection.prepareStatement(
+                "SELECT * FROM " + sqlHelper.getObjectName(iSphereLibrary, "XFNDSTRO") + " WHERE XOHDL = ? ORDER BY XOHDL, XOLIB, XOMSGF",
+                ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_READ_ONLY);
             preparedStatementSelect.setString(1, Integer.toString(handle));
             resultSet = preparedStatementSelect.executeQuery();
 

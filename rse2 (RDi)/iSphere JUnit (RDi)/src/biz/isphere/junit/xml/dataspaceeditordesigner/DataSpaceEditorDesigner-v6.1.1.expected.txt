@@ -1,0 +1,11 @@
+editor key=889f4036-8a95-406e-a2fc-25e35bb4997b name=[TSTUSRSPC1-OLD] desc=[iSphere Test] columns=1 equalWidth=false
+  DBoolean label=[Boolean-Label-1] offset=1 length=1 seq=1 span=1
+  DDecimal label=[Decimal-Label] offset=2 length=15 seq=2 span=1 fraction=5
+  DText label=[Text-Label] offset=3 length=10 seq=3 span=1
+  DLongInteger label=[Integer-8-Label] offset=4 length=8 seq=4 span=1
+  DInteger label=[Integer-4-Label] offset=5 length=4 seq=5 span=1
+  DShortInteger label=[Integer-2-Label] offset=6 length=2 seq=6 span=1
+  DTinyInteger label=[Integer-1-Label] offset=7 length=1 seq=7 span=1
+  DComment label=[Comment-Label] offset=-1 length=-1 seq=8 span=1
+  ref *LIBL/TSTUSRSPC1(*USRSPC) default=false
+  ref *LIBL/TSTUSRSPC2(*USRSPC) default=false

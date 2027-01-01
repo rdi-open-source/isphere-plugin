@@ -44,22 +44,26 @@ public class XMLSearchHelper extends AbstractXmlSearchHelper {
 
         FileOutputStream fileOutputStream = new FileOutputStream(toFile);
 
-        XMLPrettyPrintWriter streamWriter = createXMLStreamWriter(fileOutputStream);
+        try {
 
-        streamWriter.writeStartDocument();
+            XMLPrettyPrintWriter streamWriter = createXMLStreamWriter(fileOutputStream);
 
-        streamWriter.writeStartElement(SOURCE_FILE_SEARCH);
+            streamWriter.writeStartDocument();
 
-        writeTabFolder(streamWriter, searchResultTabFolder);
+            streamWriter.writeStartElement(SOURCE_FILE_SEARCH);
 
-        streamWriter.writeEndElement();
+            writeTabFolder(streamWriter, searchResultTabFolder);
 
-        streamWriter.writeEndDocument();
+            streamWriter.writeEndElement();
 
-        streamWriter.flush();
-        streamWriter.close();
+            streamWriter.writeEndDocument();
 
-        fileOutputStream.close();
+            streamWriter.flush();
+            streamWriter.close();
+
+        } finally {
+            fileOutputStream.close();
+        }
     }
 
     private static void writeTabFolder(XMLPrettyPrintWriter streamWriter, SearchResultTabFolder searchResultTabFolder) throws XMLStreamException {

@@ -324,6 +324,29 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
     }
 
     /**
+     * Returns the layouts of the Data Space Editor Designer for a data area or
+     * user space. A layout repository, that cannot be read, must not keep the
+     * editor from opening: the error is logged and the editor opens without a
+     * layout.
+     * 
+     * @param remoteObject - data area or user space
+     * @return layouts of the object or <code>null</code>, if they cannot be
+     *         read
+     */
+    private DEditor[] getDataSpaceEditorsForObject(RemoteObject remoteObject) {
+
+        try {
+            return repository.getDataSpaceEditorsForObject(remoteObject);
+        } catch (Exception e) {
+            ISpherePlugin.logError("*** Could not load the layouts of the Data Space Editor Designer ***", e); //$NON-NLS-1$
+        } catch (LinkageError e) {
+            ISpherePlugin.logError("*** Could not load the layouts of the Data Space Editor Designer ***", e); //$NON-NLS-1$
+        }
+
+        return null;
+    }
+
+    /**
      * Creates the editor delegate depending on the type of the data area.
      * <p>
      * If the data area is of an unsupported type, a special
@@ -348,7 +371,7 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
         DEditor selectedEditor = null;
         DEditor[] dEditors = null;
         if (getWrappedDataArea().getRemoteObject() != null) {
-            dEditors = repository.getDataSpaceEditorsForObject(getWrappedDataArea().getRemoteObject());
+            dEditors = getDataSpaceEditorsForObject(getWrappedDataArea().getRemoteObject());
         }
         if (dEditors != null) {
             if (dEditors.length >= 1) {
@@ -456,7 +479,9 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
      */
     @Override
     public void dispose() {
-        editorDelegate.dispose();
+        if (editorDelegate != null) {
+            editorDelegate.dispose();
+        }
         objectLockManager.dispose();
         super.dispose();
     }

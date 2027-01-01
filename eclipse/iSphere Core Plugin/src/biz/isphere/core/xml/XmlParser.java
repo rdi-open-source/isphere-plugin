@@ -10,6 +10,7 @@ package biz.isphere.core.xml;
 
 import java.io.File;
 import java.io.FileNotFoundException;
+import java.io.InputStream;
 
 import javax.xml.stream.XMLEventReader;
 import javax.xml.stream.XMLStreamException;
@@ -49,14 +50,32 @@ public class XmlParser extends AbstractBaseXmlHelper {
     public Object parse(File file, ICallbackHandler callbackHandler, Object userData)
         throws FileNotFoundException, XMLStreamException, XmlParserException {
 
+        return parse(createXMLEventReader(file), callbackHandler, userData);
+    }
+
+    /**
+     * @param inputStream - stream with the XML document; it is read to its end,
+     *        but not closed.
+     * @param callbackHandler - callback handler that is called for start and
+     *        end element events.
+     * @param userData - user data that is passed to the callback handler and
+     *        that is populated with the XML data.
+     * @return user data populated with the XML data
+     * @throws XMLStreamException
+     */
+    public Object parse(InputStream inputStream, ICallbackHandler callbackHandler, Object userData) throws XMLStreamException, XmlParserException {
+
+        return parse(createTolerantXMLEventReader(inputStream), callbackHandler, userData);
+    }
+
+    private Object parse(XMLEventReader eventReader, ICallbackHandler callbackHandler, Object userData)
+        throws XMLStreamException, XmlParserException {
+
         ElementStackEntry elementStackEntry = new ElementStackEntry("", 1, null);
         callbackHandlerStack.pushEntry(new CallbackHandlerEntry(elementStackEntry, callbackHandler, userData));
 
-        XMLEventReader eventReader = null;
-
         try {
 
-            eventReader = createXMLEventReader(file);
             while (eventReader.hasNext()) {
 
                 XMLEvent event = eventReader.nextEvent();
@@ -73,9 +92,7 @@ public class XmlParser extends AbstractBaseXmlHelper {
             }
 
         } finally {
-            if (eventReader != null) {
-                eventReader.close();
-            }
+            eventReader.close();
         }
 
         return userData;

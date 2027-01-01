@@ -12,8 +12,6 @@ import java.io.Serializable;
 import java.util.UUID;
 import java.util.Vector;
 
-import com.thoughtworks.xstream.annotations.XStreamOmitField;
-
 import biz.isphere.core.dataspaceeditordesigner.listener.DataModifiedEvent;
 import biz.isphere.core.dataspaceeditordesigner.listener.IWidgetModifyListener;
 
@@ -26,11 +24,8 @@ public abstract class AbstractDWidget implements Comparable<AbstractDWidget>, Se
     private int sequence;
     private int horizontalSpan;
 
-    @XStreamOmitField
     private String key;
-    @XStreamOmitField
     private Vector<IWidgetModifyListener> modifyListener;
-    @XStreamOmitField
     private DEditor dEditor;
 
     AbstractDWidget() {
