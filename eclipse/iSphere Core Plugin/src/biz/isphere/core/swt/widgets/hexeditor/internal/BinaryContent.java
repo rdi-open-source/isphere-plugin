@@ -337,6 +337,12 @@ public final class BinaryContent {
         } else {
             commitChanges();
             deleteAndShift(position, length);
+            // A block delete is an action of its own, like a block insert or
+            // overwrite: Del or Backspace at its position must not become part
+            // of it.
+            if (actions != null && length > 1) {
+                actions.endAction();
+            }
         }
         notifyModifyListeners(position, length);
     }

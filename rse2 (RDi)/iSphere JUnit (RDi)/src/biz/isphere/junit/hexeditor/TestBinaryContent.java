@@ -14,8 +14,11 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -23,7 +26,6 @@ import java.util.List;
 import java.util.Random;
 
 import org.junit.Before;
-import org.junit.Ignore;
 import org.junit.Test;
 
 import biz.isphere.core.swt.widgets.hexeditor.internal.BinaryContent;
@@ -56,6 +58,26 @@ import biz.isphere.core.swt.widgets.hexeditor.internal.BinaryContent;
  * the byte, whose upper nibble was typed last, was not recorded; undo then
  * failed with a <code>NullPointerException</code>.</li>
  * </ul>
+ * Errors of undo and redo of deletes in insert mode (not offered by iSphere),
+ * found by <code>testRandomUndoRedoWithInsertAndDelete()</code>. The ranges of
+ * the delete action held wrong bytes or overlapped, so that undo inserted wrong
+ * bytes, reading the whole content differed from reading it byte by byte, or
+ * reading failed with "newPosition &lt; 0":
+ * <ul>
+ * <li><code>BinaryContentActionHistory.mergeRange()</code> merged the deleted
+ * ranges, as soon as they came from the same buffer, also when their data were
+ * not next to each other, e.g. after an earlier delete.</li>
+ * <li>It merged them also, when their data were next to each other in the
+ * buffer, but not in the content, e.g. Del twice at a typed byte and then
+ * Backspace.</li>
+ * <li>Del or Backspace at the position of a deleted block (a selection) became
+ * part of the block delete, but at a wrong position, because a block delete did
+ * not end its action like a block insert or overwrite.</li>
+ * </ul>
+ * A file pasted from the clipboard (in iSphere files copied in the file
+ * explorer or a selection of more than 4 MB) stayed open until the end of the
+ * workbench under Java 8, when undo and a new change dropped the entry to redo
+ * the paste: closing the editor did not close it.
  */
 public class TestBinaryContent {
 
@@ -397,14 +419,10 @@ public class TestBinaryContent {
     }
 
     /**
-     * Known error, not fixed here, as the hex editor of iSphere has no insert
-     * mode and thus deletes nothing: <code>BinaryContentActionHistory</code>
-     * merges the lost ranges of a delete, when they come from the same buffer,
-     * also if their data are not next to each other. After deleting 4 bytes
-     * from position 6, deleting 4 bytes from position 5 loses the bytes 5 and
-     * 10-12 of the original, but undo inserts the bytes 5-8.
+     * After deleting 4 bytes from position 6, deleting 4 bytes from position 5
+     * loses the bytes 5 and 10-12 of the original, which come from parts of one
+     * buffer, that are not next to each other.
      */
-    @Ignore("Known error: undo after a delete, whose bytes come from parts of one buffer, that are not next to each other, inserts wrong bytes")
     @Test
     public void testUndoDeleteOverEarlierDelete() throws Exception {
 
@@ -415,6 +433,91 @@ public class TestBinaryContent {
         record(states);
 
         assertUndoAllRedoAll(states);
+    }
+
+    /**
+     * Del twice at a typed byte and then Backspace are one action. The second
+     * deleted byte follows the byte in front of the typed byte in the buffer,
+     * but not in the content, where the typed byte lies between them.
+     */
+    @Test
+    public void testUndoDelAndBackspaceAroundInsertedByte() throws Exception {
+
+        List<byte[]> states = record();
+        content.insert((byte)0x80, 12); // a character typed in insert mode
+        record(states);
+        content.delete(12, 1); // Del
+        record(states);
+        content.delete(12, 1); // Del
+        record(states);
+        content.delete(11, 1); // Backspace
+        record(states);
+
+        assertUndoAllRedoAll(states);
+    }
+
+    /**
+     * Backspace twice behind a typed byte and then Del are one action. The byte
+     * behind the typed byte follows the byte in front of it in the buffer, but
+     * not in the content, where the typed byte lies between them.
+     */
+    @Test
+    public void testUndoBackspaceAndDelAroundInsertedByte() throws Exception {
+
+        List<byte[]> states = record();
+        content.insert((byte)0x80, 12); // a character typed in insert mode
+        record(states);
+        content.delete(12, 1); // Backspace
+        record(states);
+        content.delete(11, 1); // Backspace
+        record(states);
+        content.delete(11, 1); // Del
+        record(states);
+
+        assertUndoAllRedoAll(states);
+    }
+
+    /**
+     * Deleting a block (a selection) is an action of its own: Del at its
+     * position must not become part of it.
+     */
+    @Test
+    public void testUndoDelAfterBlockDelete() throws Exception {
+
+        List<byte[]> states = record();
+        content.delete(5, 1);
+        record(states);
+        content.delete(3, 2); // block
+        record(states);
+        content.delete(3, 1); // Del
+        record(states);
+
+        assertUndoAllRedoAll(states);
+    }
+
+    /**
+     * A file pasted from the clipboard must be closed, when the content is
+     * disposed (the editor closed), also after undo and a new change dropped
+     * the entry to redo the paste. Java 8 does not close it, when it is garbage
+     * collected.
+     */
+    @Test
+    public void testFileOfDroppedRedoClosedOnDispose() throws Exception {
+
+        File[] files = createFiles(new Random(1), 3);
+        try {
+            overwriteFromFile(files[2], 4); // paste in overwrite mode
+            content.undo();
+            type(10, 0, "40");
+            type(20, 0, "40"); // ends the action before, which drops the
+                               // entry to redo the paste
+            content.dispose();
+
+            assertTrue("file closed", files[2].delete()); //$NON-NLS-1$
+
+        } finally {
+            deleteFiles(files);
+        }
     }
 
     /**
@@ -553,6 +656,44 @@ public class TestBinaryContent {
         }
     }
 
+    /**
+     * Compares random sequences of all changes of the content with a simple
+     * model, mixed with undo and redo: in overwrite mode typing hex digits and
+     * characters, pasting a block and pasting a large clipboard from a file; in
+     * insert mode typing hex digits and characters, Del, Backspace, deleting a
+     * selection, pasting a block and pasting a large clipboard from a file.
+     * After each key the content must equal the model, read whole and byte by
+     * byte, and is recorded: undo must go back to a state the user has seen,
+     * redo must return to the state before the undo. At the end, undo all must
+     * restore the original and redo all the last state.
+     */
+    @Test
+    public void testRandomUndoRedoWithInsertAndDelete() throws Exception {
+
+        File[] files = createFiles(new Random(99), 6);
+        try {
+            Random random = new Random(20261231);
+            for (int sequence = 0; sequence < 3000; sequence++) {
+
+                byte[] bytes = new byte[16];
+                random.nextBytes(bytes);
+                content = newContent(bytes);
+                try {
+                    RandomEdits edits = new RandomEdits(random, files, "sequence " + sequence + ": "); //$NON-NLS-1$ //$NON-NLS-2$
+                    int count = 2 + random.nextInt(10);
+                    for (int step = 0; step < count; step++) {
+                        edits.step();
+                    }
+                    edits.assertUndoAllRedoAll();
+                } finally {
+                    content.dispose();
+                }
+            }
+        } finally {
+            deleteFiles(files);
+        }
+    }
+
     private BinaryContent newContent(byte[] bytes) {
         BinaryContent newContent = new BinaryContent(bytes.clone());
         newContent.setActionsHistory();
@@ -650,6 +791,44 @@ public class TestBinaryContent {
             System.gc();
             Thread.sleep(10);
         }
+    }
+
+    /**
+     * Creates files with 1 to count random bytes, as
+     * <code>BinaryContentClipboard</code> pastes a large clipboard from a file.
+     */
+    private File[] createFiles(Random random, int count) throws Exception {
+
+        File[] files = new File[count];
+        for (int i = 0; i < files.length; i++) {
+            byte[] bytes = new byte[i + 1];
+            random.nextBytes(bytes);
+            files[i] = File.createTempFile("isphere-hex", ".bin"); //$NON-NLS-1$ //$NON-NLS-2$
+            OutputStream out = new FileOutputStream(files[i]);
+            try {
+                out.write(bytes);
+            } finally {
+                out.close();
+            }
+        }
+        return files;
+    }
+
+    private void deleteFiles(File[] files) throws InterruptedException {
+        for (File file : files) {
+            deleteMappedFile(file);
+        }
+    }
+
+    /**
+     * Calls <code>BinaryContent.overwrite(File, long)</code>, which only
+     * <code>BinaryContentClipboard</code> may call, to paste a large clipboard
+     * or files in overwrite mode.
+     */
+    private void overwriteFromFile(File file, long position) throws Exception {
+        Method method = BinaryContent.class.getDeclaredMethod("overwrite", File.class, long.class); //$NON-NLS-1$
+        method.setAccessible(true);
+        method.invoke(content, file, Long.valueOf(position));
     }
 
     private List<byte[]> record() throws Exception {
@@ -785,8 +964,275 @@ public class TestBinaryContent {
      * that both are equal.
      */
     private byte[] readChecked() throws Exception {
+        return readChecked(""); //$NON-NLS-1$
+    }
+
+    private byte[] readChecked(String message) throws Exception {
         byte[] bytes = readAll();
-        assertArrayEquals("read byte by byte", bytes, readByteByByte()); //$NON-NLS-1$
+        assertArrayEquals(message + "read byte by byte", bytes, readByteByByte()); //$NON-NLS-1$
         return bytes;
+    }
+
+    /**
+     * Random changes of the content in overwrite and insert mode, undo and
+     * redo, like <code>HexText</code> and <code>BinaryContentClipboard</code>,
+     * with a model of the content and the states the user has seen.
+     */
+    private class RandomEdits {
+
+        private final Random random;
+        private final File[] files;
+        private final StringBuilder steps;
+        private final List<Byte> model = new ArrayList<Byte>();
+        private final List<byte[]> timeline = new ArrayList<byte[]>();
+        private final List<byte[]> redoStates = new ArrayList<byte[]>();
+        private int index;
+
+        public RandomEdits(Random random, File[] files, String message) throws Exception {
+            this.random = random;
+            this.files = files;
+            this.steps = new StringBuilder(message);
+
+            byte[] state = readChecked(message);
+            setModel(state);
+            timeline.add(state);
+        }
+
+        public void step() throws Exception {
+            int kind = random.nextInt(12);
+            if (kind < 3 && content.canUndo()) {
+                undo();
+            } else if (kind < 5 && content.canRedo()) {
+                redo();
+            } else {
+                edit(random.nextInt(11));
+            }
+        }
+
+        public void assertUndoAllRedoAll() throws Exception {
+            TestBinaryContent.this.assertUndoAllRedoAll(steps.toString(), timeline.subList(0, index + 1));
+        }
+
+        private void undo() throws Exception {
+            steps.append("undo "); //$NON-NLS-1$
+            redoStates.add(toArray(model));
+            content.undo();
+            byte[] state = readChecked(steps.toString());
+            index = indexBefore(timeline, index, state);
+            assertTrue(steps + "to a state seen before", index >= 0); //$NON-NLS-1$
+            setModel(state);
+        }
+
+        private void redo() throws Exception {
+            steps.append("redo "); //$NON-NLS-1$
+            content.redo();
+            byte[] state = readChecked(steps.toString());
+            assertArrayEquals(steps.toString(), redoStates.remove(redoStates.size() - 1), state);
+            index = indexAfter(timeline, index, state);
+            assertTrue(steps.toString(), index >= 0);
+            setModel(state);
+        }
+
+        private void edit(int operation) throws Exception {
+
+            int length = model.size();
+            if (length == 0 && operation < 7) {
+                operation = 7; // only inserting is possible
+            }
+
+            if (operation == 0) {
+                int position = random.nextInt(length);
+                int nibble = random.nextInt(2);
+                String digits = randomHexDigits(1 + random.nextInt(12));
+                steps.append("typeHex(").append(position).append(',').append(nibble).append(',').append(digits).append(") "); //$NON-NLS-1$
+                byte[] displayed = new byte[1];
+                for (char digit : digits.toCharArray()) {
+                    if (position >= content.length()) {
+                        break; // overwrite stops at the end of the content
+                    }
+                    int value = Character.digit(digit, 16);
+                    content.overwrite((byte)value, nibble * 4, 4, position);
+                    content.get(ByteBuffer.wrap(displayed, 0, 1), null, position);
+                    int old = model.get(position).byteValue() & 0xff;
+                    old = nibble == 0 ? (old & 0x0f) | (value << 4) : (old & 0xf0) | value;
+                    model.set(position, Byte.valueOf((byte)old));
+                    key();
+                    if (nibble == 1) {
+                        position++;
+                    }
+                    nibble = 1 - nibble;
+                }
+            } else if (operation == 1) {
+                int position = random.nextInt(length);
+                byte[] bytes = randomBytes();
+                steps.append("typeCharacters(").append(position).append(',').append(bytes.length).append(") "); //$NON-NLS-1$
+                byte[] displayed = new byte[1];
+                for (byte value : bytes) {
+                    if (position >= content.length()) {
+                        break;
+                    }
+                    content.overwrite(value, position);
+                    content.get(ByteBuffer.wrap(displayed, 0, 1), null, position);
+                    model.set(position, Byte.valueOf(value));
+                    key();
+                    position++;
+                }
+            } else if (operation == 2) {
+                // like HexText.replace() in overwrite mode
+                int position = random.nextInt(length);
+                byte[] bytes = randomBytes();
+                steps.append("paste(").append(position).append(',').append(bytes.length).append(") "); //$NON-NLS-1$
+                ByteBuffer buffer = ByteBuffer.wrap(bytes);
+                buffer.limit(Math.min(buffer.limit(), length - position));
+                content.overwrite(buffer, position);
+                for (int i = 0; i < buffer.limit(); i++) {
+                    model.set(position + i, Byte.valueOf(bytes[i]));
+                }
+                key();
+            } else if (operation == 3) {
+                // BinaryContentClipboard pastes in overwrite mode only, what
+                // fits
+                int position = random.nextInt(length);
+                File file = files[random.nextInt(Math.min(files.length, length - position))];
+                steps.append("pasteFile(").append(position).append(',').append(file.length()).append(") "); //$NON-NLS-1$
+                overwriteFromFile(file, position);
+                byte[] bytes = readFile(file);
+                for (int i = 0; i < bytes.length; i++) {
+                    model.set(position + i, Byte.valueOf(bytes[i]));
+                }
+                key();
+            } else if (operation == 4) {
+                int position = random.nextInt(length);
+                int times = 1 + random.nextInt(4);
+                steps.append("del(").append(position).append(',').append(times).append(") "); //$NON-NLS-1$
+                for (int i = 0; i < times && position < content.length(); i++) {
+                    content.delete(position, 1);
+                    model.remove(position);
+                    key();
+                }
+            } else if (operation == 5) {
+                int position = 1 + random.nextInt(length);
+                int times = 1 + random.nextInt(4);
+                steps.append("backspace(").append(position).append(',').append(times).append(") "); //$NON-NLS-1$
+                for (int i = 0; i < times && position > 0; i++) {
+                    content.delete(position - 1, 1);
+                    model.remove(position - 1);
+                    key();
+                    position--;
+                }
+            } else if (operation == 6) {
+                // a selection deleted, cut or replaced in insert mode
+                int position = random.nextInt(length);
+                int count = 1 + random.nextInt(Math.min(6, length - position));
+                steps.append("deleteBlock(").append(position).append(',').append(count).append(") "); //$NON-NLS-1$
+                content.delete(position, count);
+                for (int i = 0; i < count; i++) {
+                    model.remove(position);
+                }
+                key();
+            } else if (operation == 7) {
+                int position = random.nextInt(length + 1);
+                String digits = randomHexDigits(1 + random.nextInt(6));
+                steps.append("insertHex(").append(position).append(',').append(digits).append(") "); //$NON-NLS-1$
+                int nibble = 0;
+                for (char digit : digits.toCharArray()) {
+                    int value = Character.digit(digit, 16);
+                    if (nibble == 0) {
+                        content.insert((byte)(value << 4), position);
+                        model.add(position, Byte.valueOf((byte)(value << 4)));
+                        key();
+                    } else {
+                        content.overwrite((byte)value, 4, 4, position);
+                        int old = model.get(position).byteValue() & 0xff;
+                        model.set(position, Byte.valueOf((byte)((old & 0xf0) | value)));
+                        key();
+                        position++;
+                    }
+                    nibble = 1 - nibble;
+                }
+            } else if (operation == 8) {
+                int position = random.nextInt(length + 1);
+                byte[] bytes = randomBytes();
+                steps.append("insertCharacters(").append(position).append(',').append(bytes.length).append(") "); //$NON-NLS-1$
+                for (byte value : bytes) {
+                    content.insert(value, position);
+                    model.add(position, Byte.valueOf(value));
+                    key();
+                    position++;
+                }
+            } else if (operation == 9) {
+                // like HexText.replace() and BinaryContentClipboard in insert
+                // mode
+                int position = random.nextInt(length + 1);
+                byte[] bytes = randomBytes();
+                steps.append("pasteInsert(").append(position).append(',').append(bytes.length).append(") "); //$NON-NLS-1$
+                content.insert(ByteBuffer.wrap(bytes.clone()), position);
+                for (int i = 0; i < bytes.length; i++) {
+                    model.add(position + i, Byte.valueOf(bytes[i]));
+                }
+                key();
+            } else {
+                int position = random.nextInt(length + 1);
+                File file = files[random.nextInt(files.length)];
+                steps.append("pasteFileInsert(").append(position).append(',').append(file.length()).append(") "); //$NON-NLS-1$
+                content.insert(file, position);
+                byte[] bytes = readFile(file);
+                for (int i = 0; i < bytes.length; i++) {
+                    model.add(position + i, Byte.valueOf(bytes[i]));
+                }
+                key();
+            }
+        }
+
+        /**
+         * Checks the content after a key or a paste, and records it as a state
+         * the user has seen.
+         */
+        private void key() throws Exception {
+            byte[] state = readChecked(steps.toString());
+            assertArrayEquals(steps.toString(), toArray(model), state);
+            while (timeline.size() > index + 1) {
+                timeline.remove(timeline.size() - 1);
+            }
+            timeline.add(state);
+            index = timeline.size() - 1;
+            redoStates.clear();
+            assertFalse(steps.toString(), content.canRedo());
+        }
+
+        private byte[] readFile(File file) throws Exception {
+            byte[] bytes = new byte[(int)file.length()];
+            InputStream in = new FileInputStream(file);
+            try {
+                int read = 0;
+                while (read < bytes.length) {
+                    read += in.read(bytes, read, bytes.length - read);
+                }
+            } finally {
+                in.close();
+            }
+            return bytes;
+        }
+
+        private void setModel(byte[] bytes) {
+            model.clear();
+            for (byte value : bytes) {
+                model.add(Byte.valueOf(value));
+            }
+        }
+
+        private String randomHexDigits(int count) {
+            StringBuilder digits = new StringBuilder();
+            for (int i = 0; i < count; i++) {
+                digits.append(Character.forDigit(random.nextInt(16), 16));
+            }
+            return digits.toString();
+        }
+
+        private byte[] randomBytes() {
+            byte[] bytes = new byte[1 + random.nextInt(6)];
+            random.nextBytes(bytes);
+            return bytes;
+        }
     }
 }

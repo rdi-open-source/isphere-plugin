@@ -52,8 +52,6 @@ import org.eclipse.swt.events.FocusListener;
 import org.eclipse.swt.events.KeyAdapter;
 import org.eclipse.swt.events.KeyEvent;
 import org.eclipse.swt.events.KeyListener;
-import org.eclipse.swt.events.MenuAdapter;
-import org.eclipse.swt.events.MenuEvent;
 import org.eclipse.swt.events.MouseAdapter;
 import org.eclipse.swt.events.MouseEvent;
 import org.eclipse.swt.events.MouseMoveListener;
@@ -78,8 +76,6 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
-import org.eclipse.swt.widgets.Menu;
-import org.eclipse.swt.widgets.MenuItem;
 import org.eclipse.swt.widgets.ScrollBar;
 import org.eclipse.swt.widgets.Text;
 
@@ -643,6 +639,11 @@ public final class HexText extends Composite implements IGoToTarget {
                 if (fontDefault != null && !fontDefault.isDisposed()) {
                     fontDefault.dispose();
                 }
+                // The content first: it closes the pasted clipboard
+                // files, which the clipboard deletes then.
+                if (myContent != null) {
+                    myContent.dispose();
+                }
                 try {
                     myClipboard.dispose();
                 } catch (IOException ex) {
@@ -903,13 +904,6 @@ public final class HexText extends Composite implements IGoToTarget {
                 updateTextsMetrics();
             }
         });
-        addDisposeListener(new org.eclipse.swt.events.DisposeListener() {
-            public void widgetDisposed(org.eclipse.swt.events.DisposeEvent e) {
-                if (myContent != null) {
-                    myContent.dispose();
-                }
-            }
-        });
     }
 
     private GridData createHexEditGridData() {
@@ -1090,8 +1084,9 @@ public final class HexText extends Composite implements IGoToTarget {
     void doModifyKeyPressed(KeyEvent event) {
         char aChar = event.character;
 
-        if (aChar == '\0' || aChar == SWT.BS || aChar == SWT.DEL || event.stateMask == SWT.CTRL || event.widget == hexEdit
-            && ((event.stateMask & SWT.MODIFIER_MASK) != 0 || aChar < '0' || aChar > '9' && aChar < 'A' || aChar > 'F' && aChar < 'a' || aChar > 'f')) {
+        if (aChar == '\0' || aChar == SWT.BS || aChar == SWT.DEL || event.stateMask == SWT.CTRL
+            || event.widget == hexEdit && ((event.stateMask & SWT.MODIFIER_MASK) != 0 || aChar < '0' || aChar > '9' && aChar < 'A'
+                || aChar > 'F' && aChar < 'a' || aChar > 'f')) {
             return;
         }
 
@@ -1284,8 +1279,8 @@ public final class HexText extends Composite implements IGoToTarget {
 
         if (myTextAreasStart > caretPos) {
             myTextAreasStart = caretPos - posInLine;
-        } else if (myTextAreasStart + myBytesPerLine * numberOfLines < caretPos || myTextAreasStart + myBytesPerLine * numberOfLines == caretPos
-            && caretPos != myContent.length()) {
+        } else if (myTextAreasStart + myBytesPerLine * numberOfLines < caretPos
+            || myTextAreasStart + myBytesPerLine * numberOfLines == caretPos && caretPos != myContent.length()) {
             myTextAreasStart = caretPos - posInLine - myBytesPerLine * numberOfLines_1;
             if (caretPos == myContent.length() && posInLine == 0) {
                 myTextAreasStart = caretPos - myBytesPerLine * numberOfLines;
@@ -1768,8 +1763,8 @@ public final class HexText extends Composite implements IGoToTarget {
     void refreshCaretsPosition() {
         drawUnfocusedCaret(false);
         long caretLocation = getCaretPosition() - myTextAreasStart;
-        if (caretLocation >= 0L && caretLocation < myBytesPerLine * numberOfLines || getCaretPosition() == myContent.length()
-            && caretLocation == myBytesPerLine * numberOfLines) {
+        if (caretLocation >= 0L && caretLocation < myBytesPerLine * numberOfLines
+            || getCaretPosition() == myContent.length() && caretLocation == myBytesPerLine * numberOfLines) {
             int tmp = (int)caretLocation;
             if (tmp == myBytesPerLine * numberOfLines) {
                 hexEdit.setCaretOffset(tmp * 3 - 1);

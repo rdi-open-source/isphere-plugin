@@ -87,6 +87,7 @@ final class BinaryContentActionHistory {
     private List<Integer> deletedList;
     private boolean isBackspace;
     private List<Entry> myActions;
+    private List<Range> myDroppedFileRanges;
     private int myActionsIndex;
     private List<Range> myCurrentActionRanges;
     private Integer myCurrentActionType;
@@ -226,7 +227,9 @@ final class BinaryContentActionHistory {
             newRangeToCurrentAction();
         }
         Entry entry = new Entry(myCurrentActionType, myCurrentActionRanges);
-        myActions.subList(myActionsIndex, myActions.size()).clear();
+        List<Entry> droppedActions = myActions.subList(myActionsIndex, myActions.size());
+        keepFileRanges(droppedActions);
+        droppedActions.clear();
         addAction(entry);
         setActionsIndex(myActions.size());
 
@@ -280,6 +283,27 @@ final class BinaryContentActionHistory {
             }
         }
         disposeRanges(myCurrentActionRanges);
+        disposeRanges(myDroppedFileRanges);
+    }
+
+    /**
+     * Keeps the ranges of files of actions, that can no longer be redone, so
+     * that dispose() closes their files. Java 8 does not close a
+     * RandomAccessFile, when it is garbage collected; the file would stay open
+     * until the end of the workbench.
+     */
+    private void keepFileRanges(List<Entry> entries) {
+        for (Iterator<Entry> i = entries.iterator(); i.hasNext();) {
+            for (Iterator<Range> j = i.next().getRanges().iterator(); j.hasNext();) {
+                Range range = j.next();
+                if (range.data instanceof RandomAccessFile) {
+                    if (myDroppedFileRanges == null) {
+                        myDroppedFileRanges = new ArrayList<Range>();
+                    }
+                    myDroppedFileRanges.add(range);
+                }
+            }
+        }
     }
 
     private void disposeRanges(List<Range> ranges) {
@@ -299,7 +323,7 @@ final class BinaryContentActionHistory {
     }
 
     private void mergeRange(Range range) {
-        if (myLastActionRange == null || myLastActionRange.data != range.data) {
+        if (myLastActionRange == null || !continuesData(myLastActionRange, range)) {
             /*
              * An overwrite keeps its pending changes until the action ends,
              * also when the overwritten bytes come from another range now.
@@ -327,6 +351,25 @@ final class BinaryContentActionHistory {
                 ++newRangeLength;
             }
         }
+    }
+
+    /**
+     * Tells whether a range continues the last range of the action: directly
+     * behind it or, when it is in front of it (Backspace), directly in front of
+     * it, both in the content and in the same buffer or file. Ranges of one
+     * buffer, whose data are not next to each other, e.g. after an earlier
+     * delete, must not be merged, and neither ranges, whose data are next to
+     * each other, but not their positions, e.g. a Backspace after Del around a
+     * typed byte; one range would then hold the wrong bytes.
+     */
+    private boolean continuesData(Range last, Range range) {
+        if (last.data != range.data) {
+            return false;
+        }
+        if (last.compareTo(range) > 0) {
+            return range.exclusiveEnd() == last.position && range.dataOffset + range.length == last.dataOffset;
+        }
+        return last.exclusiveEnd() == range.position && last.dataOffset + last.length == range.dataOffset;
     }
 
     private ByteBuffer newBufferFromIntegerList(List<Integer> integerList) {
