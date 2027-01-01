@@ -11,7 +11,6 @@ package biz.isphere.core.spooledfiles;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.nio.charset.Charset;
 import java.sql.Time;
 import java.util.ArrayList;
 import java.util.Date;
@@ -35,7 +34,19 @@ import org.eclipse.ui.progress.UIJob;
 import org.eclipse.ui.views.properties.IPropertyDescriptor;
 import org.eclipse.ui.views.properties.IPropertySource;
 
+import com.ibm.as400.access.AS400;
+import com.ibm.as400.access.AS400Exception;
+import com.ibm.as400.access.AS400Message;
+import com.ibm.as400.access.AS400SecurityException;
+import com.ibm.as400.access.CommandCall;
+import com.ibm.as400.access.ErrorCompletingRequestException;
+import com.ibm.as400.access.IFSFile;
+import com.ibm.as400.access.IFSFileInputStream;
+import com.ibm.as400.access.PrintObject;
+import com.ibm.as400.access.RequestNotSupportedException;
+
 import biz.isphere.base.internal.Buffer;
+import biz.isphere.base.internal.CharsetHelper;
 import biz.isphere.base.internal.ExceptionHelper;
 import biz.isphere.base.internal.IBMiHelper;
 import biz.isphere.base.internal.StringHelper;
@@ -55,17 +66,6 @@ import biz.isphere.core.preferences.Preferences;
 import biz.isphere.core.spooledfiles.view.SpooledFilePropertiesDialog;
 import biz.isphere.core.swt.widgets.extension.handler.WidgetFactoryContributionsHandler;
 import biz.isphere.core.swt.widgets.extension.point.IFileDialog;
-
-import com.ibm.as400.access.AS400;
-import com.ibm.as400.access.AS400Exception;
-import com.ibm.as400.access.AS400Message;
-import com.ibm.as400.access.AS400SecurityException;
-import com.ibm.as400.access.CommandCall;
-import com.ibm.as400.access.ErrorCompletingRequestException;
-import com.ibm.as400.access.IFSFile;
-import com.ibm.as400.access.IFSFileInputStream;
-import com.ibm.as400.access.PrintObject;
-import com.ibm.as400.access.RequestNotSupportedException;
 
 public class SpooledFile implements ISpooledFileBrief, IPropertySource {
 
@@ -787,8 +787,8 @@ public class SpooledFile implements ISpooledFileBrief, IPropertySource {
                 IWorkbenchPage page = UIHelper.getActivePage();
                 org.eclipse.ui.ide.IDE.openEditor(page, file);
             } else {
-                BrowserEditorInput editorInput = new BrowserEditorInput(getTemporaryName(format), getTemporaryName(format), getToolTip(format),
-                    image, file.getLocation().toOSString());
+                BrowserEditorInput editorInput = new BrowserEditorInput(getTemporaryName(format), getTemporaryName(format), getToolTip(format), image,
+                    file.getLocation().toOSString());
                 UIHelper.getActivePage().openEditor(editorInput, BrowserEditor.ID);
             }
 
@@ -887,12 +887,12 @@ public class SpooledFile implements ISpooledFileBrief, IPropertySource {
             String newCharset;
 
             if (charset != null) {
-                if (isSameCharset(charset, currentCharset)) {
+                if (CharsetHelper.isSame(charset, currentCharset)) {
                     return;
                 }
                 newCharset = charset;
             } else {
-                if (isSupportedCharset(currentCharset)) {
+                if (CharsetHelper.isSupported(currentCharset)) {
                     return;
                 }
                 newCharset = STREAM_FILE_CHARSET;
@@ -905,29 +905,9 @@ public class SpooledFile implements ISpooledFileBrief, IPropertySource {
         }
     }
 
-    private boolean isSupportedCharset(String charset) {
-
-        try {
-            return Charset.isSupported(charset);
-        } catch (IllegalArgumentException e) {
-            // Illegal character set name or null.
-            return false;
-        }
-    }
-
-    private boolean isSameCharset(String charset1, String charset2) {
-
-        try {
-            return Charset.forName(charset1).equals(Charset.forName(charset2));
-        } catch (IllegalArgumentException e) {
-            // Unsupported or illegal character set name, such as 'COMPAT'.
-            return false;
-        }
-    }
-
     /**
-     * Returns the character set of the stream file that has been created on
-     * the host for a given output format.
+     * Returns the character set of the stream file that has been created on the
+     * host for a given output format.
      *
      * @param format - output format
      * @return character set or <code>null</code>, if the character set is

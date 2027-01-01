@@ -563,10 +563,6 @@ public abstract class AbstractDataSpaceMonitorView extends ViewPart implements I
             return;
         }
 
-        boolean hasInvalidDataWarning = false;
-        boolean hasInvalidDataError = false;
-        String errorItem = ""; //$NON-NLS-1$
-
         currentDataSpaceValue = dataSpaceValue;
 
         if (message != null) {
@@ -579,35 +575,47 @@ public abstract class AbstractDataSpaceMonitorView extends ViewPart implements I
             return;
         }
 
+        // labels of the fields with an error and of the fields with a warning
+        StringBuilder errorItems = new StringBuilder();
+        StringBuilder warningItems = new StringBuilder();
+
         Control[] controls = dataSpaceEditor.getChildren();
         for (Control control : controls) {
             if (manager.isManagedControl(control)) {
                 setControlValue(dataSpaceValue, control);
-                if (!hasInvalidDataError) {
-                    if (manager.hasInvalidDataError(control)) {
-                        hasInvalidDataError = manager.hasInvalidDataError(control);
-                        errorItem = manager.getPayloadFromControl(control).getWidget().getLabel();
-                    } else if (!hasInvalidDataWarning && manager.hasInvalidDataWarning(control)) {
-                        hasInvalidDataWarning = manager.hasInvalidDataWarning(control);
-                        errorItem = manager.getPayloadFromControl(control).getWidget().getLabel();
-                    }
+                String label = manager.getPayloadFromControl(control).getWidget().getLabel();
+                if (manager.hasInvalidDataError(control)) {
+                    appendItem(errorItems, label);
+                } else if (manager.hasInvalidDataWarning(control)) {
+                    appendItem(warningItems, label);
                 }
             }
         }
 
-        if (hasInvalidDataError) {
+        if (errorItems.length() > 0) {
             labelInvalidDataWarningOrError
-                .setText(errorItem + ": " + Messages.Invalid_data_error_An_exception_was_thrown_when_copying_the_data_to_the_screen); //$NON-NLS-1$
+                .setText(errorItems + ": " + Messages.Invalid_data_error_An_exception_was_thrown_when_copying_the_data_to_the_screen); //$NON-NLS-1$
             labelInvalidDataWarningOrError.setBackground(SWTResourceManager.getColor(SWT.COLOR_RED));
             labelInvalidDataWarningOrError.setVisible(true);
-        } else if (hasInvalidDataWarning) {
-            labelInvalidDataWarningOrError.setText(errorItem + ": " + Messages.Invalid_data_warning_Editor_might_not_be_suitable_for_the_data); //$NON-NLS-1$
+        } else if (warningItems.length() > 0) {
+            labelInvalidDataWarningOrError.setText(warningItems + ": " + Messages.Invalid_data_warning_Editor_might_not_be_suitable_for_the_data); //$NON-NLS-1$
             labelInvalidDataWarningOrError.setBackground(SWTResourceManager.getColor(SWT.COLOR_YELLOW));
             labelInvalidDataWarningOrError.setVisible(true);
         } else {
             labelInvalidDataWarningOrError.setText("");
             labelInvalidDataWarningOrError.setVisible(false);
         }
+    }
+
+    /**
+     * Appends the label of a field to the list of fields of the message,
+     * separated by a comma as in the editor.
+     */
+    private void appendItem(StringBuilder items, String label) {
+        if (items.length() > 0) {
+            items.append(", "); //$NON-NLS-1$
+        }
+        items.append(label);
     }
 
     private void setControlValue(DDataSpaceValue dataSpaceValue, Control control) {
@@ -1054,7 +1062,12 @@ public abstract class AbstractDataSpaceMonitorView extends ViewPart implements I
                     }
 
                 } catch (InterruptedException e) {
-                    // exit the thread
+                    /*
+                     * Exit the thread. Restores the interrupt status as usual,
+                     * though the worker thread of Eclipse clears it after the
+                     * job anyway.
+                     */
+                    Thread.currentThread().interrupt();
                     break;
                 } catch (Throwable e) {
                     ISpherePlugin.logError(e.getMessage(), e);

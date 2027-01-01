@@ -25,8 +25,10 @@ import biz.isphere.core.internal.exception.UnknownCharacterException;
  * Tests the message, that the Data Space Editor Designer shows, when a text
  * field contains a character, that the CCSID does not know: the dialog shows it
  * with {@link ExceptionHelper#getLocalizedMessage(Throwable)}. A visible
- * character is shown with its code, any other character only with its code.
- * Offline, no IBM i needed, but needs the Messages of iSphere, in any language.
+ * character is shown with its code, any other character only with its code. The
+ * same rule applies to the message without a field, that the status line of the
+ * editor of a character data area shows. Offline, no IBM i needed, but needs
+ * the Messages of iSphere, in any language.
  */
 public class TestUnknownCharacterException {
 
@@ -64,6 +66,32 @@ public class TestUnknownCharacterException {
     @Test
     public void testHangulFiller() throws Exception {
         assertCodeOnly(273, "A\u3164", "U+3164"); //$NON-NLS-1$ //$NON-NLS-2$
+    }
+
+    @Test
+    public void testMessageWithoutField() throws Exception {
+        // English
+        assertEquals("Character \u20ac (U+20AC) is not available in CCSID 273.", new UnknownCharacterException(0x20AC, 273).getMessage()); //$NON-NLS-1$
+        assertEquals("Character U+200F is not available in CCSID 273.", new UnknownCharacterException(0x200F, 273).getMessage()); //$NON-NLS-1$
+        assertEquals("Character U+FE0F is not available in CCSID 273.", new UnknownCharacterException(0xFE0F, 273).getMessage()); //$NON-NLS-1$
+        assertEquals("Character U+1F600 is not available in CCSID 273.", new UnknownCharacterException(0x1F600, 273).getMessage()); //$NON-NLS-1$
+
+        // in the language of the user
+        String message = new UnknownCharacterException(0x20AC, 273).getLocalizedMessage();
+        assertContains(message, "\u20ac (U+20AC)"); //$NON-NLS-1$
+        assertContains(message, "273"); //$NON-NLS-1$
+        assertCodeOnlyWithoutField(0x200F, "U+200F"); //$NON-NLS-1$
+        assertCodeOnlyWithoutField(0xFE0F, "U+FE0F"); //$NON-NLS-1$
+        assertCodeOnlyWithoutField(0x1F600, "U+1F600"); //$NON-NLS-1$
+    }
+
+    private void assertCodeOnlyWithoutField(int codePoint, String code) {
+
+        String message = new UnknownCharacterException(codePoint, 273).getLocalizedMessage();
+        assertContains(message, code + " "); //$NON-NLS-1$
+        assertContains(message, "273"); //$NON-NLS-1$
+        assertFalse(message, message.contains("(U+")); //$NON-NLS-1$
+        assertFalse(message, message.contains(new String(Character.toChars(codePoint))));
     }
 
     private void assertCodeOnly(int ccsid, String text, String code) throws Exception {

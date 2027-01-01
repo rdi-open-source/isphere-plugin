@@ -19,6 +19,7 @@ import biz.isphere.core.dataspace.rse.AbstractWrappedDataSpace;
 import biz.isphere.core.dataspace.rse.DE;
 import biz.isphere.core.dataspaceeditor.CharacterDataAreaConverter;
 import biz.isphere.core.internal.RemoteObject;
+import biz.isphere.core.internal.exception.TextDoesNotFitException;
 import biz.isphere.core.internal.exception.UnknownCharacterException;
 import biz.isphere.core.internal.exception.ValueTooLargeException;
 
@@ -31,6 +32,8 @@ import biz.isphere.core.internal.exception.ValueTooLargeException;
  * term 'data space object' is a made-up of 'Data Area' and 'User Space'.
  */
 public class DDataSpaceValue {
+
+    private static final String IDEOGRAPHIC_SPACE = "\u3000"; //$NON-NLS-1$
 
     private CharacterDataAreaConverter converter;
     private byte[] bytes;
@@ -111,10 +114,23 @@ public class DDataSpaceValue {
         return convertStringToBoolean(data);
     }
 
+    /**
+     * Converts the boolean value to the bytes of the field: <code>1</code> or
+     * <code>0</code>, converted and filled up like a text, see
+     * {@link #setString(String, int, int)}.
+     *
+     * @param value - value of the field
+     * @param offset - offset of the field
+     * @param length - length of the field
+     * @throws UnknownCharacterException, if the CCSID does not know the digit,
+     *         e.g. a pure DBCS CCSID
+     * @throws TextDoesNotFitException, if the digit does not fit into the bytes
+     *         of the field, e.g. in CCSID 1200
+     * @throws CharConversionException, if the value cannot be converted
+     */
     public void setBoolean(Boolean value, int offset, int length) throws CharConversionException {
         ensureLogicalType();
-        String data = StringHelper.getFixLength(convertBooleanToString(value), length);
-        convertStringToByteArray(data, bytes, offset, length);
+        putText(convertBooleanToString(value), offset, length);
     }
 
     /**
@@ -140,49 +156,55 @@ public class DDataSpaceValue {
     }
 
     /**
-     * Converts the text to the bytes of the field. A text with a character,
-     * that the CCSID does not know, is refused and the bytes stay unchanged:
-     * jt400 would save the character without an error as the substitution
-     * character x'3F' or as another character.
+     * Converts the text to the bytes of the field. The length of the field is
+     * counted in bytes: the converted text is filled up with blanks of the
+     * CCSID to the length of the field, see
+     * {@link CharacterDataAreaConverter#toBytes(String, int)}. So a text of a
+     * mixed, DBCS or Unicode CCSID fits, as long as its bytes fit.
+     * <p>
+     * A text with a character, that the CCSID does not know, is refused and the
+     * bytes stay unchanged: jt400 would save the character without an error as
+     * the substitution character x'3F' or as another character. A text, that
+     * does not fit, is refused, too.
+     * <p>
+     * Without a converter, the text is converted with the default charset of
+     * the JVM and filled up to <code>length</code> characters.
      *
      * @param value - text of the field
      * @param offset - offset of the field
-     * @param length - length of the field
+     * @param length - length of the field in bytes
      * @throws UnknownCharacterException, if the CCSID does not know a character
      *         of the text
+     * @throws TextDoesNotFitException, if the text does not fit into the bytes
+     *         of the field
      * @throws CharConversionException, if the text cannot be converted
      */
     public void setString(String value, int offset, int length) throws CharConversionException {
         ensureCharcaterType();
-        if (converter != null) {
-            int index = converter.indexOfUnknownCharacter(value);
-            if (index >= 0) {
-                throw new UnknownCharacterException(value.codePointAt(index), converter.getCcsid());
-            }
-        }
-        String data = StringHelper.getFixLength(value, length);
-        convertStringToByteArray(data, bytes, offset, length);
+        putText(value, offset, length);
     }
 
     /**
-     * Returns whether {@link #setString(String, int, int)} writes the text of
-     * {@link #getString(int, int)} back to the same bytes.
+     * Returns whether {@link #setString(String, int, int)} writes a text to the
+     * bytes, that the field has, e.g. the text, that a text control shows for
+     * the field. It does not, if the text control cut off or changed a
+     * character, e.g. a hexadecimal zero or a line feed, or if the bytes
+     * contain a byte, that the CCSID does not define.
      *
-     * @param offset - offset of the text
-     * @param length - length of the text
-     * @return <code>true</code>, if the bytes do not change, otherwise and if
-     *         the text cannot be converted <code>false</code>
+     * @param text - text, e.g. the text of the text control of the field
+     * @param offset - offset of the field
+     * @param length - length of the field in bytes
+     * @return <code>true</code>, if the bytes do not change, otherwise, if the
+     *         text cannot be converted or does not fit and if the field is
+     *         beyond the end of the bytes <code>false</code>
      */
-    public boolean isStringRoundTripExact(int offset, int length) {
+    public boolean isStringRoundTripExact(String text, int offset, int length) {
 
         try {
 
-            String data = StringHelper.getFixLength(getString(offset, length), length);
-            byte[] roundTripBytes = new byte[length];
-            convertStringToByteArray(data, roundTripBytes, 0, length);
-
+            byte[] fieldBytes = toFieldBytes(text, length);
             for (int i = 0; i < length; i++) {
-                if (roundTripBytes[i] != bytes[offset + i]) {
+                if (fieldBytes[i] != bytes[offset + i]) {
                     return false;
                 }
             }
@@ -192,6 +214,25 @@ public class DDataSpaceValue {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    /**
+     * Removes the blanks at the end of the text of a field, that a text control
+     * does not need to show: white space and the blank, that
+     * {@link #setString(String, int, int)} fills up a field with, also U+3000
+     * of a pure DBCS CCSID, e.g. 835.
+     *
+     * @param text - text of the field
+     * @return text without trailing blanks
+     */
+    public String trimR(String text) {
+
+        String trimmed = StringHelper.trimR(text);
+        if (converter != null && IDEOGRAPHIC_SPACE.equals(converter.getBlankCharacter())) {
+            trimmed = trimmed.replaceAll("[\\s\u3000]+$", ""); //$NON-NLS-1$ //$NON-NLS-2$
+        }
+
+        return trimmed;
     }
 
     public byte getTiny(int offset, int length) {
@@ -265,7 +306,7 @@ public class DDataSpaceValue {
         }
 
         String data = BigDecimalHelper.getFixLength(value, length, fraction);
-        convertStringToByteArray(data.replaceAll("\\.", ""), bytes, offset, length);
+        putText(data.replaceAll("\\.", ""), offset, length);
     }
 
     private String convertByteArrayToString(byte[] bytes, int offset, int length) {
@@ -280,19 +321,41 @@ public class DDataSpaceValue {
         return new String(ByteHelper.copyOfRange(bytes, offset, length));
     }
 
-    private void convertStringToByteArray(String string, byte[] bytes, int offset, int length) throws CharConversionException {
-        if (converter == null) {
-            convertStringToByteArrayRaw(string, bytes, offset, length);
-        } else {
-            converter.toBytes(string, bytes, offset, length);
+    /**
+     * Puts the text into the bytes of a field. A text with a character, that
+     * the CCSID does not know, and a text, that does not fit, is refused, and
+     * the bytes stay unchanged.
+     */
+    private void putText(String text, int offset, int length) throws CharConversionException {
+
+        if (converter != null) {
+            int index = converter.indexOfUnknownCharacter(text);
+            if (index >= 0) {
+                throw new UnknownCharacterException(text.codePointAt(index), converter.getCcsid());
+            }
         }
+
+        byte[] fieldBytes = toFieldBytes(text, length);
+        System.arraycopy(fieldBytes, 0, bytes, offset, length);
     }
 
-    private void convertStringToByteArrayRaw(String data, byte[] bytes2, int offset, int length) {
-        byte[] dataBytes = data.getBytes();
-        for (int i = 0; i < length; i++) {
-            bytes2[i + offset] = dataBytes[i];
+    /**
+     * Returns the bytes of a field for a text: converted with the converter and
+     * filled up with blanks of the CCSID in bytes, or without converter filled
+     * up to <code>length</code> characters and converted with the default
+     * charset of the JVM.
+     */
+    private byte[] toFieldBytes(String text, int length) throws TextDoesNotFitException {
+
+        if (converter != null) {
+            return converter.toBytes(text, length);
         }
+
+        byte[] dataBytes = StringHelper.getFixLength(text, length).getBytes();
+        byte[] fieldBytes = new byte[length];
+        System.arraycopy(dataBytes, 0, fieldBytes, 0, length);
+
+        return fieldBytes;
     }
 
     private Boolean convertStringToBoolean(String data) {

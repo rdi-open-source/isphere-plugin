@@ -30,6 +30,7 @@ import org.eclipse.swt.custom.SashForm;
 import org.eclipse.swt.custom.ScrolledComposite;
 import org.eclipse.swt.dnd.DND;
 import org.eclipse.swt.dnd.DropTarget;
+import org.eclipse.swt.dnd.DropTargetEvent;
 import org.eclipse.swt.dnd.DropTargetListener;
 import org.eclipse.swt.dnd.Transfer;
 import org.eclipse.swt.events.SelectionListener;
@@ -509,6 +510,8 @@ public abstract class AbstractDataSpaceEditorDesigner extends EditorPart impleme
         editorArea = new Composite(mainArea, SWT.NONE);
         editorArea.setLayout(createGridLayoutNoMargin());
         editorArea.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
+
+        addDropSupportOnRightPanel(mainArea);
     }
 
     @Override
@@ -698,7 +701,6 @@ public abstract class AbstractDataSpaceEditorDesigner extends EditorPart impleme
         int numColumns = ((GridLayout)dialogEditor.getLayout()).numColumns;
 
         if (dEditor != null) {
-            addDropSupportOnComposite(dialogEditor);
             Menu dialogAreaMenu = new Menu(dialogEditor);
             dialogAreaMenu.addMenuListener(new PopupEditor(this, dEditor));
             dialogEditor.setMenu(dialogAreaMenu);
@@ -769,13 +771,20 @@ public abstract class AbstractDataSpaceEditorDesigner extends EditorPart impleme
         treeViewer.addDropSupport(operations, transferTypes, createEditorDropListener(this));
     }
 
-    private void addDropSupportOnComposite(Composite dialogEditorComposite) {
+    /**
+     * Lets the user drop sample data from the RSE tree anywhere onto the right
+     * side of the designer: onto the fields, the separator, the hint and the
+     * empty space. The controls of the right side have no drop target of their
+     * own, so that Windows finds this one. Without a layout nothing can be
+     * dropped.
+     */
+    private void addDropSupportOnRightPanel(Composite rightPanel) {
 
         Transfer[] transferTypes = new Transfer[] { PluginTransfer.getInstance() };
         int operations = DND.DROP_MOVE | DND.DROP_COPY;
-        DropTargetListener listener = createEditorDropListener(this);
+        DropTargetListener listener = new SampleDataDropListener(createEditorDropListener(this));
 
-        DropTarget dropTarget = new DropTarget(dialogEditorComposite, operations);
+        DropTarget dropTarget = new DropTarget(rightPanel, operations);
         dropTarget.setTransfer(transferTypes);
         dropTarget.addDropListener(listener);
         dropTarget.setData(this);
@@ -792,6 +801,94 @@ public abstract class AbstractDataSpaceEditorDesigner extends EditorPart impleme
         DropTarget dropTarget = new DropTarget(dialogEditorComposite, operations);
         dropTarget.setTransfer(transferTypes);
         dropTarget.addDropListener(listener);
+    }
+
+    /**
+     * Drop listener of the right side of the designer. It accepts sample data,
+     * while a layout is shown, and highlights the fields as long as the data
+     * can be dropped, with the same color as a field under the mouse pointer.
+     * Dropping is passed on to the drop listener of the designer.
+     */
+    private class SampleDataDropListener implements DropTargetListener {
+
+        private DropTargetListener dropListener;
+        private Composite highlightedComposite;
+        private Color oldBackgroundColor;
+
+        public SampleDataDropListener(DropTargetListener dropListener) {
+            this.dropListener = dropListener;
+        }
+
+        public void dragEnter(DropTargetEvent event) {
+            if (setDropOperation(event)) {
+                highlightFields();
+            }
+        }
+
+        public void dragOver(DropTargetEvent event) {
+            setDropOperation(event);
+        }
+
+        public void dragOperationChanged(DropTargetEvent event) {
+            setDropOperation(event);
+        }
+
+        public void dragLeave(DropTargetEvent event) {
+            resetHighlighting();
+        }
+
+        public void dropAccept(DropTargetEvent event) {
+            dropListener.dropAccept(event);
+        }
+
+        public void drop(DropTargetEvent event) {
+            resetHighlighting();
+            dropListener.drop(event);
+        }
+
+        /**
+         * Allows to drop sample data, while a layout is shown.
+         * 
+         * @return <code>true</code>, if the data can be dropped
+         */
+        private boolean setDropOperation(DropTargetEvent event) {
+            if (currentEditedEditor == null) {
+                event.detail = DND.DROP_NONE;
+                return false;
+            }
+
+            event.detail = DND.DROP_COPY;
+            return true;
+        }
+
+        private void highlightFields() {
+            if (highlightedComposite != null || editorComposite == null || editorComposite.isDisposed()) {
+                return;
+            }
+
+            highlightedComposite = editorComposite;
+            oldBackgroundColor = highlightedComposite.getBackground();
+            highlightedComposite.setBackground(ColorHelper.getBackgroundColorOfSelectedControls());
+        }
+
+        private void resetHighlighting() {
+            if (highlightedComposite == null) {
+                return;
+            }
+
+            // The fields are created again, when the layout is changed.
+            if (!highlightedComposite.isDisposed()) {
+                if (oldBackgroundColor.equals(ColorHelper.getDefaultBackgroundColor())) {
+                    // as ControlBackgroundPainter: back to the default color
+                    highlightedComposite.setBackground(null);
+                } else {
+                    highlightedComposite.setBackground(oldBackgroundColor);
+                }
+            }
+
+            highlightedComposite = null;
+            oldBackgroundColor = null;
+        }
     }
 
     private void refreshEditor() {

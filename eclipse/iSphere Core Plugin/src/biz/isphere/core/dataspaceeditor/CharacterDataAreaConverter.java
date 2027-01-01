@@ -8,13 +8,14 @@
 
 package biz.isphere.core.dataspaceeditor;
 
-import java.io.CharConversionException;
 import java.io.UnsupportedEncodingException;
 import java.util.Arrays;
 
 import com.ibm.as400.access.AS400;
 import com.ibm.as400.access.AS400BidiTransform;
 import com.ibm.as400.access.CharConverter;
+
+import biz.isphere.core.internal.exception.TextDoesNotFitException;
 
 /**
  * Converts the text of a character data area, as jt400 converts it for a data
@@ -29,9 +30,17 @@ import com.ibm.as400.access.CharConverter;
  */
 public class CharacterDataAreaConverter {
 
+    private static final String BLANK = " "; //$NON-NLS-1$
+
+    private static final String IDEOGRAPHIC_SPACE = "\u3000"; //$NON-NLS-1$
+
     private int ccsid;
     private int stringType;
     private CharConverter converter;
+
+    private boolean isBlankKnown;
+    private String blankCharacter;
+    private byte[] blankBytes;
 
     /**
      * Creates a converter without a connection to an IBM i, e.g. for a PC file.
@@ -109,17 +118,80 @@ public class CharacterDataAreaConverter {
     }
 
     /**
-     * Converts text to bytes of the CCSID and puts them into a part of the
-     * bytes, e.g. a field of the Data Space Editor Designer.
+     * Converts text to the bytes of a field, e.g. a field of the Data Space
+     * Editor Designer: the converted text, filled up with blanks of the CCSID
+     * to exactly <code>length</code> bytes. The length is counted in bytes, so
+     * that a text of a mixed, DBCS or Unicode CCSID fits as long as its bytes
+     * fit, e.g. SO, two DBCS characters, SI and a letter in 7 bytes of CCSID
+     * 5035, filled up with three SBCS blanks.
+     * <p>
+     * The blank is U+0020, if the CCSID knows it, otherwise U+3000, e.g.
+     * x'4040' of the pure DBCS CCSIDs 300, 835 or 4396. A CCSID without a
+     * blank, e.g. 953, cannot fill up the bytes (tested 2026-12-31 with jt400
+     * 8.5.6130).
      *
      * @param text - text
-     * @param bytes - bytes, that receive the converted text
-     * @param offset - offset of the part
-     * @param length - length of the part in bytes
-     * @throws CharConversionException, if the text cannot be converted
+     * @param length - length of the field in bytes
+     * @return bytes of the field
+     * @throws TextDoesNotFitException, if the converted text needs more than
+     *         <code>length</code> bytes, or if the remaining bytes cannot be
+     *         filled with whole blanks, e.g. an odd number of bytes with the
+     *         blank x'0020' of CCSID 1200
      */
-    public void toBytes(String text, byte[] bytes, int offset, int length) throws CharConversionException {
-        converter.stringToByteArray(text, bytes, offset, length, stringType);
+    public byte[] toBytes(String text, int length) throws TextDoesNotFitException {
+
+        byte[] textBytes = toBytes(text);
+        if (textBytes.length > length) {
+            throw new TextDoesNotFitException(textBytes.length, length, ccsid);
+        }
+
+        byte[] fieldBytes = new byte[length];
+        System.arraycopy(textBytes, 0, fieldBytes, 0, textBytes.length);
+        if (textBytes.length == length) {
+            return fieldBytes;
+        }
+
+        byte[] blank = getBlankBytes();
+        if (blank == null || (length - textBytes.length) % blank.length != 0) {
+            throw new TextDoesNotFitException(textBytes.length, length, ccsid);
+        }
+
+        for (int i = textBytes.length; i < length; i += blank.length) {
+            System.arraycopy(blank, 0, fieldBytes, i, blank.length);
+        }
+
+        return fieldBytes;
+    }
+
+    /**
+     * Returns the blank, that {@link #toBytes(String, int)} fills up a field
+     * with: U+0020, if the CCSID knows it, otherwise U+3000.
+     *
+     * @return blank or <code>null</code>, if the CCSID knows neither U+0020 nor
+     *         U+3000
+     */
+    public String getBlankCharacter() {
+
+        if (!isBlankKnown) {
+            if (isKnown(BLANK.codePointAt(0))) {
+                blankCharacter = BLANK;
+            } else if (isKnown(IDEOGRAPHIC_SPACE.codePointAt(0))) {
+                blankCharacter = IDEOGRAPHIC_SPACE;
+            } else {
+                blankCharacter = null;
+            }
+            if (blankCharacter != null) {
+                blankBytes = toBytes(blankCharacter);
+            }
+            isBlankKnown = true;
+        }
+
+        return blankCharacter;
+    }
+
+    private byte[] getBlankBytes() {
+        getBlankCharacter();
+        return blankBytes;
     }
 
     /**
@@ -144,6 +216,52 @@ public class CharacterDataAreaConverter {
         }
 
         return -1;
+    }
+
+    /**
+     * Returns the index of the first character, that needs more than one byte
+     * per <code>char</code>, e.g. a DBCS character of a mixed CCSID, that needs
+     * SO, two bytes and SI, or an umlaut in UTF-8. Each character is converted
+     * on its own. A character, that cannot be converted, e.g. a single half of
+     * a surrogate pair in CCSID 1208, counts as a character, that needs more
+     * than one byte.
+     *
+     * @param text - text to check
+     * @return <code>char</code> index of the first character, that needs more
+     *         than one byte per <code>char</code>, or -1, if there is none
+     */
+    public int indexOfMultiByteCharacter(String text) {
+
+        int index = 0;
+        while (index < text.length()) {
+            int codePoint = text.codePointAt(index);
+            int charCount = Character.charCount(codePoint);
+            if (getByteCount(codePoint) > charCount) {
+                return index;
+            }
+            index += charCount;
+        }
+
+        return -1;
+    }
+
+    /**
+     * Returns the number of bytes, that a character needs, when it is converted
+     * on its own, e.g. 4 bytes for a DBCS character of a mixed CCSID: SO, two
+     * bytes and SI.
+     *
+     * @param codePoint - code point of the character
+     * @return number of bytes or {@link Integer#MAX_VALUE}, if the character
+     *         cannot be converted
+     */
+    public int getByteCount(int codePoint) {
+
+        try {
+            return toBytes(new String(Character.toChars(codePoint))).length;
+        } catch (RuntimeException e) {
+            // e.g. a single half of a surrogate pair in CCSID 1208
+            return Integer.MAX_VALUE;
+        }
     }
 
     /**

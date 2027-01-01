@@ -58,7 +58,10 @@
 	The file opens in a tab of the Data Space Editor, named after the file.
 	The content can be changed without a connection to the IBM i. When the
 	properties file does not tell the type of the content, e.g. for a file of
-	iRPGUnit, iSphere asks for it. A user space is selected by default.
+	iRPGUnit, iSphere asks for it. A user space is selected by default. The
+	dialog comes also, when the file tells the type, but no CCSID of its text
+	fields, that iSphere can convert, e.g. 65535. Then it says so and asks
+	only for the CCSID.
 	<p>
 		<img src="assets/pcfiles_type.png" align="middle">
 	<p>

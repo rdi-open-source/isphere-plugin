@@ -126,6 +126,133 @@ public final class HexText extends Composite implements IGoToTarget {
     }
 
     /**
+     * Used to notify, that a character has been refused, because it does not
+     * give exactly one byte of the character set of the editor: a character
+     * typed into the char column or a character of a text, that replaces the
+     * selection. Nothing has been changed.
+     */
+    public static interface CharacterRefusedListener extends EventListener {
+        /**
+         * Notifies the listener, that a character has been refused.
+         * 
+         * @param codePoint - code point of the character
+         * @param charsetName - name of the character set of the editor, e.g.
+         *        <code>Cp273</code>
+         */
+        public void characterRefused(int codePoint, String charsetName);
+    }
+
+    /**
+     * Converts the characters of the char column to bytes of a character set.
+     * It takes only a character, that the character set knows and that gives
+     * exactly one byte, because the char column shows one character per byte.
+     * Any other character is refused: a character, that the character set does
+     * not know, e.g. the Euro sign in Cp273, a character, that needs more than
+     * one byte, e.g. an umlaut in UTF-8 or a DBCS character with SO and SI in
+     * Cp930, and a single half of a surrogate pair.
+     */
+    public static final class SingleByteEncoder {
+
+        /**
+         * Returned by {@link #toByte(char)} for a character, that does not give
+         * exactly one byte.
+         */
+        public static final int REFUSED = -1;
+
+        private String charsetName;
+        private CharsetEncoder encoder;
+        private CharBuffer charBuffer;
+
+        /**
+         * Creates the encoder of a character set.
+         * 
+         * @param charsetName - name of the character set, e.g.
+         *        <code>Cp273</code>
+         * @throws IllegalArgumentException, if the Java runtime does not know
+         *         the character set
+         */
+        public SingleByteEncoder(String charsetName) {
+            this.charsetName = charsetName;
+            this.encoder = Charset.forName(charsetName).newEncoder().onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT);
+            this.charBuffer = CharBuffer.allocate(1);
+        }
+
+        /**
+         * Returns the name of the character set.
+         * 
+         * @return name of the character set
+         */
+        public String getCharsetName() {
+            return charsetName;
+        }
+
+        /**
+         * Returns the byte of a character.
+         * 
+         * @param aChar - character
+         * @return byte of the character from 0 to 255 or {@link #REFUSED}, if
+         *         the character does not give exactly one byte
+         */
+        public int toByte(char aChar) {
+
+            charBuffer.clear();
+            charBuffer.put(aChar);
+            charBuffer.flip();
+
+            try {
+                ByteBuffer buffer = encoder.encode(charBuffer);
+                if (buffer.remaining() != 1) {
+                    return REFUSED;
+                }
+                return buffer.get() & 0xFF;
+            } catch (CharacterCodingException e) {
+                return REFUSED;
+            }
+        }
+
+        /**
+         * Returns the index of the first character of a text, that does not
+         * give exactly one byte.
+         * 
+         * @param text - text
+         * @return <code>char</code> index of the character or -1, if every
+         *         character gives one byte
+         */
+        public int indexOfRefusedCharacter(String text) {
+
+            for (int i = 0; i < text.length(); i++) {
+                if (toByte(text.charAt(i)) == REFUSED) {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        /**
+         * Returns the bytes of a text, one byte per character.
+         * 
+         * @param text - text
+         * @return bytes of the text or <code>null</code>, if a character does
+         *         not give exactly one byte
+         */
+        public byte[] toBytes(String text) {
+
+            byte[] bytes = new byte[text.length()];
+            for (int i = 0; i < text.length(); i++) {
+                int value = toByte(text.charAt(i));
+                if (value == REFUSED) {
+                    return null;
+                }
+                bytes[i] = (byte)value;
+            }
+
+            return bytes;
+        }
+    }
+
+    /**
      * Map of displayed chars. Chars that cannot be displayed correctly are
      * changed for a '.' char. There are differences on which chars can
      * correctly be displayed in each operating system, charset encoding, or
@@ -162,8 +289,8 @@ public final class HexText extends Composite implements IGoToTarget {
     private int charsForFileSizeAddress = 0;
     private String charset;
 
-    private CharsetEncoder myCharsetEncoder;
-    private CharBuffer myCharBuffer;
+    private SingleByteEncoder mySingleByteEncoder;
+    private List<CharacterRefusedListener> myCharacterRefusedListeners;
 
     private boolean delayedInQueue = false;
     private Runnable delayedWaiting;
@@ -309,7 +436,7 @@ public final class HexText extends Composite implements IGoToTarget {
         }
 
         charset = name;
-        myCharsetEncoder = Charset.forName(charset).newEncoder().onMalformedInput(CodingErrorAction.REPLACE);
+        mySingleByteEncoder = new SingleByteEncoder(charset);
 
         composeByteToCharMap();
         redrawTextAreas(true);
@@ -1096,6 +1223,20 @@ public final class HexText extends Composite implements IGoToTarget {
             return;
         }
 
+        /*
+         * Refuse a character of the char column, that does not give exactly one
+         * byte, before the selection is deleted: nothing changes.
+         */
+        byte charByte = 0;
+        if (event.widget == charEdit) {
+            int value = transcodeChar(aChar);
+            if (value == SingleByteEncoder.REFUSED) {
+                notifyCharacterRefusedListeners(aChar);
+                return;
+            }
+            charByte = (byte)value;
+        }
+
         // Delete selected characters
         handleSelectedPreModify();
 
@@ -1103,7 +1244,7 @@ public final class HexText extends Composite implements IGoToTarget {
         try {
             if (myInserting) {
                 if (event.widget == charEdit) {
-                    myContent.insert(transcodeChar(aChar), getCaretPosition());
+                    myContent.insert(charByte, getCaretPosition());
                 } else if (myUpANibble == 0) {
                     myContent.insert((byte)(hexToNibble[aChar - '0'] << 4), getCaretPosition());
                 } else {
@@ -1111,7 +1252,7 @@ public final class HexText extends Composite implements IGoToTarget {
                 }
             } else {
                 if (event.widget == charEdit) {
-                    myContent.overwrite(transcodeChar(aChar), getCaretPosition());
+                    myContent.overwrite(charByte, getCaretPosition());
                 } else {
                     myContent.overwrite(hexToNibble[aChar - '0'], myUpANibble * 4, 4, getCaretPosition());
                 }
@@ -1142,24 +1283,15 @@ public final class HexText extends Composite implements IGoToTarget {
         notifyLongSelectionListeners();
     }
 
-    private byte transcodeChar(char aChar) {
-
-        try {
-
-            if (myCharBuffer == null) {
-                myCharBuffer = CharBuffer.allocate(1);
-            } else {
-                myCharBuffer.clear();
-            }
-            myCharBuffer.append(aChar);
-            myCharBuffer.rewind();
-            ByteBuffer buffer = myCharsetEncoder.encode(myCharBuffer);
-
-            return buffer.get(0);
-
-        } catch (Throwable e) {
-            return (byte)aChar;
-        }
+    /**
+     * Returns the byte of a character of the char column in the character set
+     * of the editor.
+     * 
+     * @return byte from 0 to 255 or {@link SingleByteEncoder#REFUSED}, if the
+     *         character does not give exactly one byte
+     */
+    private int transcodeChar(char aChar) {
+        return mySingleByteEncoder.toByte(aChar);
     }
 
     long doNavigateKeyPressed(boolean ctrlKey, int keyCode, long oldPos, boolean countNibbles) {
@@ -1853,6 +1985,10 @@ public final class HexText extends Composite implements IGoToTarget {
      * currently active: Insert mode replaces the selection with the
      * replaceString or, if there is no selection, inserts at the current caret
      * offset. Overwrite mode replaces contents at the current selection start.
+     * A text, that is not an hex string, is converted with the character set of
+     * the editor, one byte per character. It is refused, if a character does
+     * not give exactly one byte: nothing is replaced and the
+     * {@link CharacterRefusedListener}s are notified.
      * 
      * @param replaceString the new string
      * @param isHexString consider the literal as an hex string (ie. "0fdA1").
@@ -1863,11 +1999,11 @@ public final class HexText extends Composite implements IGoToTarget {
         if (replaceString == null) {
             throw new IllegalArgumentException("Parameter 'replaceString' must not be null.");
         }
-        handleSelectedPreModify();
-        byte[] replaceData = replaceString.getBytes();
-        if (isHexString) {
-            replaceData = hexStringToByte(replaceString);
+        byte[] replaceData = getReplaceData(replaceString, isHexString);
+        if (replaceData == null) {
+            return;
         }
+        handleSelectedPreModify();
         ByteBuffer newSelection = ByteBuffer.wrap(replaceData);
         if (myInserting) {
             myContent.insert(newSelection, myStart);
@@ -1879,6 +2015,30 @@ public final class HexText extends Composite implements IGoToTarget {
         myCaretStickToStart = false;
         redrawTextAreas(true);
         restoreStateAfterModify();
+    }
+
+    /**
+     * Returns the bytes of a text, that replaces the selection: the bytes of an
+     * hex string, or the bytes of the characters in the character set of the
+     * editor, one byte per character.
+     * 
+     * @return bytes or <code>null</code>, if a character does not give exactly
+     *         one byte; then the {@link CharacterRefusedListener}s have been
+     *         notified
+     */
+    private byte[] getReplaceData(String replaceString, boolean isHexString) {
+
+        if (isHexString) {
+            return hexStringToByte(replaceString);
+        }
+
+        byte[] replaceData = mySingleByteEncoder.toBytes(replaceString);
+        if (replaceData == null) {
+            int index = mySingleByteEncoder.indexOfRefusedCharacter(replaceString);
+            notifyCharacterRefusedListeners(replaceString.codePointAt(index));
+        }
+
+        return replaceData;
     }
 
     /**
@@ -1909,6 +2069,10 @@ public final class HexText extends Composite implements IGoToTarget {
         }
         long replacements = 0;
         long lastStartPosition = 0;
+        if (getReplaceData(replaceString, isReplaceHexString) == null) {
+            // refused text: replace() would find the same match again and again
+            return new long[] { replacements, lastStartPosition };
+        }
         stopSearching = false;
         while (!stopSearching) {
 
@@ -2323,6 +2487,43 @@ public final class HexText extends Composite implements IGoToTarget {
 
         for (int i = 0; i < myStateChangeListeners.size(); ++i) {
             myStateChangeListeners.get(i).changed(new StateChangeEvent(this, !isOverwriteMode(), isSelected()));
+        }
+    }
+
+    /**
+     * Adds a listener to the list of listeners to be notified, when a character
+     * has been refused, because it does not give exactly one byte of the
+     * character set of the editor.
+     * 
+     * @param listener to be notified
+     */
+    public void addCharacterRefusedListener(CharacterRefusedListener listener) {
+        if (myCharacterRefusedListeners == null) {
+            myCharacterRefusedListeners = new ArrayList<CharacterRefusedListener>();
+        }
+
+        myCharacterRefusedListeners.add(listener);
+    }
+
+    /**
+     * Removes a listener from the list of listeners to be notified, when a
+     * character has been refused.
+     * 
+     * @param listener not to be notified any longer
+     */
+    public void removeCharacterRefusedListener(CharacterRefusedListener listener) {
+        if (myCharacterRefusedListeners != null) {
+            myCharacterRefusedListeners.remove(listener);
+        }
+    }
+
+    private void notifyCharacterRefusedListeners(int codePoint) {
+        if (myCharacterRefusedListeners == null) {
+            return;
+        }
+
+        for (int i = 0; i < myCharacterRefusedListeners.size(); ++i) {
+            myCharacterRefusedListeners.get(i).characterRefused(codePoint, charset);
         }
     }
 }

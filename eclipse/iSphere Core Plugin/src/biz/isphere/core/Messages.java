@@ -2081,6 +2081,18 @@ public class Messages extends NLS {
     public static String DataSpaceMonitor_Value_A_cannot_be_shown;
     public static String DataSpaceEditor_Field_A_character_not_available_B_C_D;
     public static String DataSpaceEditor_Field_A_character_code_not_available_B_C;
+    public static String DataSpaceEditor_Field_A_not_a_number_B;
+    public static String DataSpaceEditor_Field_A_not_a_whole_number_B_C_D;
+    public static String DataSpaceEditor_Field_A_value_B_does_not_fit_C_D;
+    public static String DataSpaceEditor_Field_A_needs_B_bytes_C;
+    public static String DataSpaceEditor_Field_A_cannot_fill_B_bytes_C;
+    public static String DataSpaceEditor_Character_code_not_available_A_B;
+    public static String DataSpaceEditor_Character_A_B_needs_C_bytes_D;
+    public static String DataSpaceEditor_Character_code_A_needs_B_bytes_C;
+    public static String DataSpaceFile_CCSID_missing_A;
+    public static String DataSpaceFile_CCSID_not_supported_A_B;
+    public static String DataSpaceEditor_Character_A_B_not_one_byte_of_charset_C;
+    public static String DataSpaceEditor_Character_code_A_not_one_byte_of_charset_B;
     // Data space PC files (end)
 
     static {

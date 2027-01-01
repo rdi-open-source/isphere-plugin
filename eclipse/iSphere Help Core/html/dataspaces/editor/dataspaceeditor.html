@@ -52,9 +52,16 @@
 	<p>
 	Text fields convert their text as the editor of a character data area
 	does, also with a bidi CCSID, e.g. 420 or 424, each field on its own.
-	A text field does not accept a character, that the CCSID does not know,
-	e.g. the Euro sign in CCSID 273: on saving, a message names the field
-	and the character, and nothing is saved.
+	The length of a field counts in bytes, also with a DBCS, mixed or
+	Unicode CCSID, e.g. 5035, 1208 or 1200: a text fits, as long as its
+	bytes fit, and the rest of the field is filled up with blanks of the
+	CCSID. A text field does not accept a character, that the CCSID does not
+	know, e.g. the Euro sign in CCSID 273: on saving, a message names the
+	field and the character, and nothing is saved. Likewise, on saving, a
+	message names the field and the input, if a value does not fit into its
+	field, e.g. a text, that needs more bytes than the field has, or if an
+	input is not a valid number, and nothing is saved. Decimal fields take
+	a comma or a point as decimal separator.
 	<p>
 	<h2>Object Locks</h2>
 	<p>

@@ -69,7 +69,12 @@ public class AutoRefreshJob extends Job implements IJobFinishedListener {
                 }
 
             } catch (InterruptedException e) {
-                // exit the thread
+                /*
+                 * Exit the thread. Restores the interrupt status as usual,
+                 * though the worker thread of Eclipse clears it after the job
+                 * anyway.
+                 */
+                Thread.currentThread().interrupt();
                 break;
             } catch (Throwable e) {
                 ISpherePlugin.logError(e.getMessage(), e);

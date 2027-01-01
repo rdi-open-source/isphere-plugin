@@ -82,8 +82,12 @@
 		The text field does not take a character, that the CCSID of the data
 		area does not know, e.g. &quot;&rsquo;&quot; (U+2019) in CCSID 1141, or
 		that the CCSID would save as another character, e.g. a full width
-		digit. Typing, pasting and <i>Replace</i> change nothing then, and the
-		status bar shows the character and its code point.
+		digit. Nor does it take a character, that needs more than one byte in
+		the CCSID, e.g. a DBCS character in the mixed CCSID 5035, because the
+		text field shows one character per byte. Typing, pasting and
+		<i>Replace</i> change nothing then, and the status bar shows the
+		character and its code point, or only the code point of a character,
+		that it cannot show, e.g. a right-to-left mark (U+200F).
 	<p>
 	<h3>Search and Replace</h3>
 	<p>

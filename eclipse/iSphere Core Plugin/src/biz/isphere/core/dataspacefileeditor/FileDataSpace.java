@@ -20,6 +20,7 @@ import biz.isphere.core.dataspace.IDataSpace;
 import biz.isphere.core.dataspace.file.DataSpaceFile;
 import biz.isphere.core.dataspaceeditor.CharacterDataAreaConverter;
 import biz.isphere.core.internal.RemoteObject;
+import biz.isphere.core.internal.exception.TextDoesNotFitException;
 
 /**
  * Content of a data space object, that was read from a PC file. It does not
@@ -139,29 +140,20 @@ public class FileDataSpace implements IDataSpace {
 
     /**
      * Converts the text with the CCSID of the file and fills it up with blanks
-     * to the length of the data area.
+     * to the length of the data area, see
+     * {@link CharacterDataAreaConverter#toBytes(String, int)}.
      */
     public Throwable setValue(String aValue) {
         try {
 
             CharacterDataAreaConverter converter = getCharacterDataAreaConverter();
             int length = dataSpaceFile.getBytes().length;
-            byte[] text = converter.toBytes(aValue);
-            byte[] blank = converter.toBytes(" "); //$NON-NLS-1$
-            if (text.length > length || blank.length == 0 || (length - text.length) % blank.length != 0) {
-                return new IllegalArgumentException(Messages.bind(Messages.DataSpaceFile_Text_does_not_fit_A_B,
-                    new Object[] { Integer.toString(text.length), Integer.toString(length) }));
-            }
-
-            byte[] bytes = new byte[length];
-            System.arraycopy(text, 0, bytes, 0, text.length);
-            for (int i = text.length; i < length; i += blank.length) {
-                System.arraycopy(blank, 0, bytes, i, blank.length);
-            }
-
-            dataSpaceFile.setBytes(bytes);
+            dataSpaceFile.setBytes(converter.toBytes(aValue, length));
             return null;
 
+        } catch (TextDoesNotFitException e) {
+            return new IllegalArgumentException(Messages.bind(Messages.DataSpaceFile_Text_does_not_fit_A_B,
+                new Object[] { Integer.toString(e.getNeededBytes()), Integer.toString(e.getLength()) }));
         } catch (Exception e) {
             return e;
         }

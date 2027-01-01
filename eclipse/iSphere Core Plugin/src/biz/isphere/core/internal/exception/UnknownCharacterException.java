@@ -19,7 +19,10 @@ import biz.isphere.core.Messages;
  * substitution character x'3F' or to another character.
  * <p>
  * The message shows the character and its code. It shows only the code of a
- * character, that a dialog cannot show, see {@link #isShownAsCode(int)}.
+ * character, that a dialog or the status line cannot show, see
+ * {@link #isShownAsCode(int)}. The message without a field is the message of
+ * the status line of the editor of a character data area, the message with a
+ * field the message of the Data Space Editor Designer.
  * <p>
  * {@link #getMessage()} returns the English message. Only
  * {@link #getLocalizedMessage()} uses {@link Messages}, so that the exception
@@ -30,6 +33,8 @@ public class UnknownCharacterException extends CharConversionException {
     private static final long serialVersionUID = 7525015700713866587L;
 
     private static final String TEXT = "Character {0} (U+{1}) is not available in CCSID {2}."; //$NON-NLS-1$
+
+    private static final String TEXT_CODE = "Character U+{0} is not available in CCSID {1}."; //$NON-NLS-1$
 
     private static final String TEXT_FIELD = "Field {0}: character {1} (U+{2}) is not available in CCSID {3}. Nothing has been saved."; //$NON-NLS-1$
 
@@ -101,7 +106,11 @@ public class UnknownCharacterException extends CharConversionException {
     public String getMessage() {
 
         if (fieldLabel == null) {
-            return MessageFormat.format(TEXT, getCharacter(), getHexCodePoint(), getCcsidText());
+            if (isShownAsCode(codePoint)) {
+                return MessageFormat.format(TEXT_CODE, getHexCodePoint(), getCcsidText());
+            } else {
+                return MessageFormat.format(TEXT, getCharacter(), getHexCodePoint(), getCcsidText());
+            }
         } else if (isShownAsCode(codePoint)) {
             return MessageFormat.format(TEXT_FIELD_CODE, fieldLabel, getHexCodePoint(), getCcsidText());
         } else {
@@ -116,8 +125,12 @@ public class UnknownCharacterException extends CharConversionException {
     public String getLocalizedMessage() {
 
         if (fieldLabel == null) {
-            return Messages.bind(Messages.DataSpaceEditor_Character_not_available_A_B_C,
-                new Object[] { getCharacter(), getHexCodePoint(), getCcsidText() });
+            if (isShownAsCode(codePoint)) {
+                return Messages.bind(Messages.DataSpaceEditor_Character_code_not_available_A_B, new Object[] { getHexCodePoint(), getCcsidText() });
+            } else {
+                return Messages.bind(Messages.DataSpaceEditor_Character_not_available_A_B_C,
+                    new Object[] { getCharacter(), getHexCodePoint(), getCcsidText() });
+            }
         } else if (isShownAsCode(codePoint)) {
             return Messages.bind(Messages.DataSpaceEditor_Field_A_character_code_not_available_B_C,
                 new Object[] { fieldLabel, getHexCodePoint(), getCcsidText() });
@@ -149,8 +162,8 @@ public class UnknownCharacterException extends CharConversionException {
     }
 
     /**
-     * Returns whether the message of a field shows only the code of the
-     * character, because a dialog cannot show the character:
+     * Returns whether a message shows only the code of the character, because a
+     * dialog or the status line cannot show the character:
      * <ul>
      * <li>a character outside of the Basic Multilingual Plane, whose surrogate
      * pair {@link biz.isphere.base.internal.ExceptionHelper} splits under Java
@@ -163,12 +176,14 @@ public class UnknownCharacterException extends CharConversionException {
      * </li>
      * <li>a Hangul filler, that does not draw anything.</li>
      * </ul>
-     * Tested 2026-12-31 with SWT of RDi 9.6.
+     * Tested 2026-12-31 with SWT of RDi 9.6. The editors use the same rule for
+     * their messages about a character, e.g. a character, that needs more than
+     * one byte.
      *
      * @param codePoint - code point of the character
      * @return <code>true</code>, if the message shows only the code
      */
-    private static boolean isShownAsCode(int codePoint) {
+    public static boolean isShownAsCode(int codePoint) {
 
         if (codePoint >= Character.MIN_SUPPLEMENTARY_CODE_POINT) {
             return true;

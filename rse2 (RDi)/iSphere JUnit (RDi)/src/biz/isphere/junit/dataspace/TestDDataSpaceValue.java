@@ -25,14 +25,16 @@ import org.junit.Test;
 import biz.isphere.base.internal.StringHelper;
 import biz.isphere.core.dataspaceeditor.CharacterDataAreaConverter;
 import biz.isphere.core.dataspaceeditordesigner.model.DDataSpaceValue;
+import biz.isphere.core.internal.exception.TextDoesNotFitException;
 import biz.isphere.core.internal.exception.UnknownCharacterException;
 
 /**
  * Tests, whether {@link DDataSpaceValue} tells the bytes, that a yes/no field
  * or a text field of the Data Space Editor Designer cannot show, converts text
- * fields as the editor of a character data area and refuses characters, that
- * the CCSID does not know. Offline, no IBM i needed, without Eclipse on the
- * class path.
+ * fields as the editor of a character data area, counts the length of a field
+ * in bytes, also in mixed, DBCS and Unicode CCSIDs, and refuses characters,
+ * that the CCSID does not know, and texts, that do not fit. Offline, no IBM i
+ * needed, without Eclipse on the class path.
  */
 public class TestDDataSpaceValue {
 
@@ -58,17 +60,148 @@ public class TestDDataSpaceValue {
         // ABC, NUL A, LF A
         DDataSpaceValue value = createValue(273, new byte[] { (byte)0xC1, (byte)0xC2, (byte)0xC3, 0x00, (byte)0xC1, 0x25, (byte)0xC1 });
 
-        assertTrue(value.isStringRoundTripExact(0, 3));
-        // jt400 converts NUL and LF back to the same bytes; a text field
-        // cannot show them, which DataSpaceEditorManager tests
-        assertTrue(value.isStringRoundTripExact(3, 2));
-        assertTrue(value.isStringRoundTripExact(5, 2));
+        assertTrue(isStringRoundTripExact(value, 0, 3));
+        // jt400 converts NUL and LF back to the same bytes
+        assertTrue(isStringRoundTripExact(value, 3, 2));
+        assertTrue(isStringRoundTripExact(value, 5, 2));
+        // a text field cuts off NUL and changes LF to CR LF
+        assertFalse(value.isStringRoundTripExact("", 3, 2)); //$NON-NLS-1$
+        assertFalse(value.isStringRoundTripExact("\r\nA", 5, 2)); //$NON-NLS-1$
+        // trailing blanks are filled up
+        assertTrue(value.isStringRoundTripExact("AB", 0, 2)); //$NON-NLS-1$
         // beyond the end of the bytes
-        assertFalse(value.isStringRoundTripExact(5, 3));
+        assertFalse(value.isStringRoundTripExact("A", 5, 3)); //$NON-NLS-1$
     }
 
     @Test
-    public void testDefaultCharset() {
+    public void testIsStringRoundTripExactInBytes() throws Exception {
+
+        // UTF-16: AB and three blanks
+        DDataSpaceValue utf16 = createValue(1200, new CharacterDataAreaConverter(1200).toBytes("AB   ")); //$NON-NLS-1$
+        assertTrue(utf16.isStringRoundTripExact("AB", 0, 10)); //$NON-NLS-1$
+        assertTrue(utf16.isStringRoundTripExact("AB   ", 0, 10)); //$NON-NLS-1$
+        assertFalse(utf16.isStringRoundTripExact("ABC", 0, 10)); //$NON-NLS-1$
+
+        // mixed: two DBCS characters with SO/SI, a letter and three blanks
+        CharacterDataAreaConverter mixed = new CharacterDataAreaConverter(5035);
+        DDataSpaceValue dbcs = createValue(5035, mixed.toBytes("\u65e5\u672cC   ")); //$NON-NLS-1$
+        assertEquals(10, dbcs.getBytes().length);
+        assertTrue(dbcs.isStringRoundTripExact("\u65e5\u672cC", 0, 10)); //$NON-NLS-1$
+        assertEquals("\u65e5\u672cC", dbcs.trimR(dbcs.getString(0, 10))); //$NON-NLS-1$
+
+        // a trailing tab and a hexadecimal zero give other bytes
+        DDataSpaceValue tab = createValue(273, new byte[] { (byte)0xC1, (byte)0xC2, 0x05, 0x40 });
+        assertEquals("AB\t ", tab.getString(0, 4)); //$NON-NLS-1$
+        assertFalse(tab.isStringRoundTripExact("AB", 0, 4)); //$NON-NLS-1$
+        assertTrue(tab.isStringRoundTripExact("AB\t", 0, 4)); //$NON-NLS-1$
+        // A NUL B: a text field cuts off the text at the hexadecimal zero
+        DDataSpaceValue nul = createValue(273, new byte[] { (byte)0xC1, 0x00, (byte)0xC2, 0x40 });
+        assertEquals("A\u0000B ", nul.getString(0, 4)); //$NON-NLS-1$
+        assertFalse(nul.isStringRoundTripExact("A", 0, 4)); //$NON-NLS-1$
+    }
+
+    @Test
+    public void testSetStringInBytes() throws Exception {
+
+        assertSetString(273, "AB", "C1C24040404040404040"); //$NON-NLS-1$ //$NON-NLS-2$
+        assertSetString(1200, "ABCDE", "00410042004300440045"); //$NON-NLS-1$ //$NON-NLS-2$
+        assertSetString(1200, "AB", "00410042002000200020"); //$NON-NLS-1$ //$NON-NLS-2$
+        assertSetString(5035, "\u65e5\u672cC", "0E456245660FC3404040"); //$NON-NLS-1$ //$NON-NLS-2$
+        assertSetString(1208, "\u65e5\u672cC", "E697A5E69CAC43202020"); //$NON-NLS-1$ //$NON-NLS-2$
+        assertSetString(835, "\u65e5\u672c", "4CC94D7B404040404040"); //$NON-NLS-1$ //$NON-NLS-2$
+    }
+
+    @Test
+    public void testTextTooLongIsRefused() throws Exception {
+
+        // field 1 of 10 bytes, field 2 of 4 bytes
+        CharacterDataAreaConverter converter = new CharacterDataAreaConverter(5035);
+        byte[] bytes = converter.toBytes(StringHelper.getFixLength("", 14)); //$NON-NLS-1$
+        DDataSpaceValue value = createValue(5035, bytes.clone());
+
+        try {
+            value.setString("\u65e5\u672c\u65e5\u672cC", 0, 10); //$NON-NLS-1$
+            fail("TextDoesNotFitException expected."); //$NON-NLS-1$
+        } catch (TextDoesNotFitException e) {
+            assertEquals(11, e.getNeededBytes());
+            assertEquals(10, e.getLength());
+        }
+        assertArrayEquals(bytes, value.getBytes());
+
+        // fits in bytes, the next field stays unchanged
+        value.setString("\u65e5\u672cC", 0, 10); //$NON-NLS-1$
+        assertEquals("0E456245660FC3404040", hex(value.getBytes(), 0, 10)); //$NON-NLS-1$
+        assertEquals("40404040", hex(value.getBytes(), 10, 4)); //$NON-NLS-1$
+    }
+
+    @Test
+    public void testTrimR() throws Exception {
+
+        // pure DBCS CCSID: filled up with U+3000
+        CharacterDataAreaConverter converter = new CharacterDataAreaConverter(835);
+        DDataSpaceValue value = createValue(835, converter.toBytes("\u65e5\u672c", 10)); //$NON-NLS-1$
+        assertEquals("\u65e5\u672c\u3000\u3000\u3000", value.getString(0, 10)); //$NON-NLS-1$
+        assertEquals("\u65e5\u672c", value.trimR(value.getString(0, 10))); //$NON-NLS-1$
+        assertTrue(value.isStringRoundTripExact("\u65e5\u672c", 0, 10)); //$NON-NLS-1$
+
+        // U+3000 stays in a CCSID, that fills up with U+0020
+        DDataSpaceValue utf16 = createValue(1200, new byte[4]);
+        assertEquals("A\u3000", utf16.trimR("A\u3000 ")); //$NON-NLS-1$ //$NON-NLS-2$
+        assertEquals("A", utf16.trimR("A \t")); //$NON-NLS-1$ //$NON-NLS-2$
+    }
+
+    @Test
+    public void testBooleanInBytes() throws Exception {
+
+        // UTF-16: the digit needs 2 bytes, a yes/no field has 1 byte
+        DDataSpaceValue utf16 = createValue(1200, new byte[] { 0x00, 0x31 });
+        try {
+            utf16.setBoolean(Boolean.TRUE, 0, 1);
+            fail("TextDoesNotFitException expected."); //$NON-NLS-1$
+        } catch (TextDoesNotFitException e) {
+            assertEquals(2, e.getNeededBytes());
+            assertEquals(1, e.getLength());
+        }
+
+        // pure DBCS: the CCSID does not know the digit
+        DDataSpaceValue dbcs = createValue(835, new byte[] { 0x40, 0x40 });
+        try {
+            dbcs.setBoolean(Boolean.TRUE, 0, 1);
+            fail("UnknownCharacterException expected."); //$NON-NLS-1$
+        } catch (UnknownCharacterException e) {
+            assertEquals('1', e.getCodePoint());
+            assertEquals(835, e.getCcsid());
+        }
+        assertArrayEquals(new byte[] { 0x40, 0x40 }, dbcs.getBytes());
+
+        // single byte
+        DDataSpaceValue value = createValue(273, new byte[] { 0x40 });
+        value.setBoolean(Boolean.TRUE, 0, 1);
+        assertArrayEquals(new byte[] { (byte)0xF1 }, value.getBytes());
+    }
+
+    @Test
+    public void testDecimalInBytes() throws Exception {
+
+        // UTF-16: 5 digits need 10 bytes
+        DDataSpaceValue utf16 = createValue(1200, new byte[5]);
+        try {
+            utf16.setDecimal(new BigDecimal("1.5"), 0, 5, 2); //$NON-NLS-1$
+            fail("TextDoesNotFitException expected."); //$NON-NLS-1$
+        } catch (TextDoesNotFitException e) {
+            assertEquals(10, e.getNeededBytes());
+            assertEquals(5, e.getLength());
+        }
+        assertArrayEquals(new byte[5], utf16.getBytes());
+
+        // single byte
+        DDataSpaceValue value = createValue(273, new byte[5]);
+        value.setDecimal(new BigDecimal("1.5"), 0, 5, 2); //$NON-NLS-1$
+        assertEquals("F0F0F1F5F0", hex(value.getBytes(), 0, 5)); //$NON-NLS-1$
+    }
+
+    @Test
+    public void testDefaultCharset() throws Exception {
 
         // Without converter the default charset of the JVM is used: ASCII only.
         DDataSpaceValue value = DDataSpaceValue.getCharacterInstance(null, null, "10Y AB".getBytes()); //$NON-NLS-1$
@@ -78,8 +211,18 @@ public class TestDDataSpaceValue {
         assertFalse(value.isBooleanValue(2, 1));
         assertFalse(value.isBooleanValue(3, 1));
 
-        assertTrue(value.isStringRoundTripExact(4, 2));
-        assertFalse(value.isStringRoundTripExact(4, 3));
+        assertTrue(value.isStringRoundTripExact("AB", 4, 2)); //$NON-NLS-1$
+        assertTrue(value.isStringRoundTripExact(" AB", 3, 3)); //$NON-NLS-1$
+        assertFalse(value.isStringRoundTripExact("AB", 3, 3)); //$NON-NLS-1$
+        // beyond the end of the bytes
+        assertFalse(value.isStringRoundTripExact("AB", 4, 3)); //$NON-NLS-1$
+
+        // filled up to the length in characters, as before
+        value.setString("X", 3, 3); //$NON-NLS-1$
+        assertArrayEquals("10YX  ".getBytes(), value.getBytes()); //$NON-NLS-1$
+        value.setBoolean(Boolean.FALSE, 0, 1);
+        assertArrayEquals("00YX  ".getBytes(), value.getBytes()); //$NON-NLS-1$
+        assertEquals("X", value.trimR(value.getString(3, 3))); //$NON-NLS-1$
     }
 
     @Test
@@ -91,8 +234,9 @@ public class TestDDataSpaceValue {
         assertEquals(20, bytes.length);
 
         DDataSpaceValue value = DDataSpaceValue.getCharacterInstance(null, converter, bytes.clone());
-        assertEquals(HEBREW, StringHelper.trimR(value.getString(0, 20)));
-        assertTrue(value.isStringRoundTripExact(0, 20));
+        assertEquals(HEBREW, value.trimR(value.getString(0, 20)));
+        assertTrue(value.isStringRoundTripExact(HEBREW, 0, 20));
+        assertTrue(isStringRoundTripExact(value, 0, 20));
 
         // the text typed into a field over blanks gives the same bytes
         DDataSpaceValue typed = DDataSpaceValue.getCharacterInstance(null, converter, converter.toBytes(StringHelper.getFixLength("", 20))); //$NON-NLS-1$
@@ -172,6 +316,36 @@ public class TestDDataSpaceValue {
 
         fail("UnknownCharacterException expected: " + text); //$NON-NLS-1$
         return null;
+    }
+
+    private void assertSetString(int ccsid, String text, String expectedHex) throws Exception {
+
+        CharacterDataAreaConverter converter = new CharacterDataAreaConverter(ccsid);
+        byte[] bytes = new byte[14];
+        byte[] nextField = converter.toBytes("Z", 4); //$NON-NLS-1$
+        System.arraycopy(nextField, 0, bytes, 10, 4);
+
+        DDataSpaceValue value = createValue(ccsid, bytes);
+        value.setString(text, 0, 10);
+        assertEquals(ccsid + " '" + text + "'", expectedHex, hex(value.getBytes(), 0, 10)); //$NON-NLS-1$ //$NON-NLS-2$
+        assertEquals(hex(nextField, 0, 4), hex(value.getBytes(), 10, 4));
+        assertEquals(text, value.trimR(value.getString(0, 10)));
+        assertTrue(value.isStringRoundTripExact(text, 0, 10));
+    }
+
+    /**
+     * Returns whether the text of the bytes gives the same bytes.
+     */
+    private boolean isStringRoundTripExact(DDataSpaceValue value, int offset, int length) {
+        return value.isStringRoundTripExact(value.getString(offset, length), offset, length);
+    }
+
+    private String hex(byte[] bytes, int offset, int length) {
+        StringBuilder buffer = new StringBuilder();
+        for (int i = offset; i < offset + length; i++) {
+            buffer.append(String.format("%02X", Integer.valueOf(bytes[i] & 0xFF))); //$NON-NLS-1$
+        }
+        return buffer.toString();
     }
 
     private DDataSpaceValue createValue(int ccsid, byte[] bytes) throws UnsupportedEncodingException {

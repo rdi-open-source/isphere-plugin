@@ -34,13 +34,21 @@ public abstract class AbstractNumericValueException extends AbstractException {
 
     public AbstractNumericValueException(String text, String localizedText, BigDecimal value, Throwable aCause) {
         super(getText(text, value), getText(localizedText, value), aCause);
+        this.value = value;
     }
 
     public BigDecimal getValue() {
         return value;
     }
 
+    /**
+     * Returns the text with the value in parentheses, or only the text, if
+     * there is no value.
+     */
     private static String getText(String text, BigDecimal value) {
+        if (value == null) {
+            return text;
+        }
         return text + " (" + value.toString() + ")";
     }
 }

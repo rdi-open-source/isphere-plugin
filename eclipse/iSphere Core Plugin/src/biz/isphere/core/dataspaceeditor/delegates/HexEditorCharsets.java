@@ -8,8 +8,9 @@
 
 package biz.isphere.core.dataspaceeditor.delegates;
 
-import java.nio.charset.Charset;
 import java.util.Properties;
+
+import biz.isphere.base.internal.CharsetHelper;
 
 /**
  * Finds the entry of the list of character sets of the hex editor
@@ -53,41 +54,17 @@ public final class HexEditorCharsets {
      */
     private static String findDescriptionOfSameCharset(Properties charsets, String encoding) {
 
-        if (!isSupported(encoding)) {
+        if (!CharsetHelper.isSupported(encoding)) {
             return null;
         }
 
-        Charset charset = Charset.forName(encoding);
         for (Object key : charsets.keySet()) {
             String name = (String)key;
-            if (isSupported(name) && charset.equals(Charset.forName(name))) {
+            if (CharsetHelper.isSame(encoding, name)) {
                 return charsets.getProperty(name);
             }
         }
 
         return null;
-    }
-
-    /**
-     * Returns whether the Java runtime supports the encoding, so that the hex
-     * editor can use it. For some CCSIDs jt400 returns only the number, e.g.
-     * <code>1155</code>, which the Java runtime does not know (tested
-     * 2026-12-29).
-     *
-     * @param encoding - Java encoding of the data space
-     * @return <code>true</code>, if the hex editor can use the encoding
-     */
-    public static boolean isSupported(String encoding) {
-
-        if (encoding == null) {
-            return false;
-        }
-
-        try {
-            return Charset.isSupported(encoding);
-        } catch (IllegalArgumentException e) {
-            // illegal name of a character set
-            return false;
-        }
     }
 }

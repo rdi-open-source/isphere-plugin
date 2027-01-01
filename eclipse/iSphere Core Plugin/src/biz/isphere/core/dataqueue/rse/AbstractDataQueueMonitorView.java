@@ -65,6 +65,8 @@ import org.eclipse.ui.progress.UIJob;
 import org.eclipse.ui.views.properties.IPropertySource;
 import org.eclipse.wb.swt.SWTResourceManager;
 
+import com.ibm.as400.access.AS400;
+
 import biz.isphere.base.internal.BooleanHelper;
 import biz.isphere.base.internal.IntHelper;
 import biz.isphere.base.internal.StringHelper;
@@ -104,12 +106,10 @@ import biz.isphere.core.preferences.Preferences;
 import biz.isphere.core.rse.AbstractDropRemoteObjectListerner;
 import biz.isphere.core.swt.widgets.WidgetFactory;
 
-import com.ibm.as400.access.AS400;
+public abstract class AbstractDataQueueMonitorView extends ViewPart
+    implements IDialogView, IPinableView, IJobFinishedListener, ISelectionProvider, IAdaptable, ControlListener {
 
-public abstract class AbstractDataQueueMonitorView extends ViewPart implements IDialogView, IPinableView, IJobFinishedListener, ISelectionProvider,
-    IAdaptable, ControlListener {
-
-    public static final String ID = "biz.isphere.rse.dataqueue.rse.DataQueueMonitorView"; //$NON-NLS-1$ 
+    public static final String ID = "biz.isphere.rse.dataqueue.rse.DataQueueMonitorView"; //$NON-NLS-1$
 
     private static final String CONNECTION_NAME = "connectionName"; //$NON-NLS-1$
     private static final String OBJECT = "object"; //$NON-NLS-1$
@@ -1000,6 +1000,7 @@ public abstract class AbstractDataQueueMonitorView extends ViewPart implements I
     /**
      * Implements {@link IAdaptable#getAdapter(Class)}
      */
+    @Override
     @SuppressWarnings("rawtypes")
     public Object getAdapter(Class adapter) {
 
@@ -1172,7 +1173,8 @@ public abstract class AbstractDataQueueMonitorView extends ViewPart implements I
             this(jobDisplay, name, remoteObject, rdqd0100, rdqm0200, false);
         }
 
-        public UpdateDataUIJob(Display jobDisplay, String name, RemoteObject remoteObject, RDQD0100 rdqd0100, RDQM0200 rdqm0200, boolean restoreView) {
+        public UpdateDataUIJob(Display jobDisplay, String name, RemoteObject remoteObject, RDQD0100 rdqd0100, RDQM0200 rdqm0200,
+            boolean restoreView) {
             super(jobDisplay, name);
 
             this.remoteObject = remoteObject;
@@ -1212,8 +1214,8 @@ public abstract class AbstractDataQueueMonitorView extends ViewPart implements I
             updateDataQueueEditorLabels(remoteObject);
 
             if (rdqm0200.getMaximumMessageTextLengthRequested() < rdqm0200.getMaximumMessageLengthLoaded()) {
-                setInvalidDataErrorMessage(Messages.bind(Messages.Retrieved_up_to_A_bytes_of_message_data,
-                    rdqm0200.getMaximumMessageTextLengthRequested()));
+                setInvalidDataErrorMessage(
+                    Messages.bind(Messages.Retrieved_up_to_A_bytes_of_message_data, rdqm0200.getMaximumMessageTextLengthRequested()));
             } else {
                 clearInvalidDataErrorMessage();
             }
@@ -1355,7 +1357,12 @@ public abstract class AbstractDataQueueMonitorView extends ViewPart implements I
                     }
 
                 } catch (InterruptedException e) {
-                    // exit the thread
+                    /*
+                     * Exit the thread. Restores the interrupt status as usual,
+                     * though the worker thread of Eclipse clears it after the
+                     * job anyway.
+                     */
+                    Thread.currentThread().interrupt();
                     break;
                 } catch (Throwable e) {
                     ISpherePlugin.logError(e.getMessage(), e);

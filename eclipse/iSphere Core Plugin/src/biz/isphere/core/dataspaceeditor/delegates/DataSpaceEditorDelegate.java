@@ -35,6 +35,7 @@ import biz.isphere.core.dataspaceeditordesigner.model.AbstractDWidget;
 import biz.isphere.core.dataspaceeditordesigner.model.DDataSpaceValue;
 import biz.isphere.core.dataspaceeditordesigner.model.DEditor;
 import biz.isphere.core.dataspaceeditordesigner.model.DataSpaceEditorManager;
+import biz.isphere.core.internal.exception.InvalidFieldValueException;
 import biz.isphere.core.internal.exception.UnknownCharacterException;
 import biz.isphere.core.internal.exception.ValueTooLargeException;
 
@@ -289,6 +290,11 @@ public class DataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate imp
         }
 
         if (exception instanceof UnknownCharacterException) {
+            return false;
+        }
+
+        if (exception instanceof InvalidFieldValueException) {
+            // invalid input of the user, e.g. a decimal field over 1.2.3
             return false;
         }
 

@@ -9,7 +9,6 @@
 package biz.isphere.junit.dataspace;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -94,17 +93,12 @@ public class TestHexEditorCharsets {
     }
 
     @Test
-    public void testSupportedEncodings() throws Exception {
-        // added to the list of the hex editor only, when the Java runtime knows
-        // them
-        assertTrue(HexEditorCharsets.isSupported("Cp437")); //$NON-NLS-1$
-        assertTrue(HexEditorCharsets.isSupported("UTF-8")); //$NON-NLS-1$
-        assertFalse(HexEditorCharsets.isSupported(null));
-        assertFalse(HexEditorCharsets.isSupported("bad name!")); //$NON-NLS-1$
+    public void testEncodingWithoutJavaName() throws Exception {
         // jt400 returns only the number for CCSID 1155 (review A23, finding
-        // 2.1)
+        // 2.1); whether the hex editor adds an encoding to the list, tests
+        // TestCharsetHelper
         String encoding = new CharConverter(1155).getEncoding();
-        assertFalse(encoding, HexEditorCharsets.isSupported(encoding));
+        assertNull(encoding, HexEditorCharsets.findDescription(charsets, encoding));
     }
 
     @Test

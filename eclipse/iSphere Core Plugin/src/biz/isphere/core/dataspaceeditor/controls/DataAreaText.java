@@ -37,6 +37,7 @@ import biz.isphere.core.dataspaceeditor.events.StatusChangedEvent;
 import biz.isphere.core.dataspaceeditor.events.StatusChangedListener;
 import biz.isphere.core.internal.ColorHelper;
 import biz.isphere.core.internal.FontHelper;
+import biz.isphere.core.internal.exception.UnknownCharacterException;
 
 /**
  * Wrapped SWT Text widget that implements the specific need of a Text widget
@@ -128,7 +129,9 @@ public class DataAreaText {
     /**
      * Sets the converter of the CCSID of the data area. Typing, pasting and
      * replacing do not take a character, that the CCSID does not know, so that
-     * it is not saved as another character. The status line tells why.
+     * it is not saved as another character, nor a character, that needs more
+     * than one byte, so that the text still fits into the data area. The status
+     * line tells why.
      *
      * @param aConverter - converter of the data area or <code>null</code>, to
      *        take every character
@@ -454,8 +457,10 @@ public class DataAreaText {
     /**
      * Replaces a text range. A longer text moves the rest of the text to the
      * right, in insert and in overwrite mode. It is refused with a message, if
-     * that would drop characters other than blanks at the end, or if the text
-     * contains a character, that the CCSID of the data area does not know.
+     * that would drop characters other than blanks at the end, if the text
+     * contains a character, that the CCSID of the data area does not know, or a
+     * character, that needs more than one byte in the CCSID, e.g. a DBCS
+     * character of a mixed CCSID: the text field shows one character per byte.
      *
      * @return <code>true</code>, if the text has been replaced
      */
@@ -468,6 +473,13 @@ public class DataAreaText {
             if (index >= 0) {
                 fireStatusChangedEvent(getUnknownCharacterMessage(aNewText, index));
                 return false;
+            }
+            if (converter.toBytes(aNewText).length != aNewText.length()) {
+                index = converter.indexOfMultiByteCharacter(aNewText);
+                if (index >= 0) {
+                    fireStatusChangedEvent(getMultiByteCharacterMessage(aNewText, index));
+                    return false;
+                }
             }
         }
 
@@ -544,15 +556,30 @@ public class DataAreaText {
 
     /**
      * Returns the message for a character, that the CCSID does not know. A
-     * character outside of the Basic Multilingual Plane is shown with its code
-     * point, not with a half of its surrogate pair.
+     * character, that the status line cannot show, e.g. a character outside of
+     * the Basic Multilingual Plane or a right-to-left mark, is shown only with
+     * its code point, see {@link UnknownCharacterException#isShownAsCode(int)}.
      */
     private String getUnknownCharacterMessage(String aText, int anIndex) {
+        return new UnknownCharacterException(aText.codePointAt(anIndex), converter.getCcsid()).getLocalizedMessage();
+    }
+
+    /**
+     * Returns the message for a character, that needs more than one byte in the
+     * CCSID. A character, that the status line cannot show, is shown only with
+     * its code point, see {@link UnknownCharacterException#isShownAsCode(int)}.
+     */
+    private String getMultiByteCharacterMessage(String aText, int anIndex) {
         int codePoint = aText.codePointAt(anIndex);
-        String character = new String(Character.toChars(codePoint));
         String hexCodePoint = String.format("%04X", Integer.valueOf(codePoint)); //$NON-NLS-1$
-        return Messages.bind(Messages.DataSpaceEditor_Character_not_available_A_B_C,
-            new Object[] { character, hexCodePoint, Integer.toString(converter.getCcsid()) });
+        String byteCount = Integer.toString(converter.getByteCount(codePoint));
+        String ccsid = Integer.toString(converter.getCcsid());
+        if (UnknownCharacterException.isShownAsCode(codePoint)) {
+            return Messages.bind(Messages.DataSpaceEditor_Character_code_A_needs_B_bytes_C, new Object[] { hexCodePoint, byteCount, ccsid });
+        } else {
+            String character = new String(Character.toChars(codePoint));
+            return Messages.bind(Messages.DataSpaceEditor_Character_A_B_needs_C_bytes_D, new Object[] { character, hexCodePoint, byteCount, ccsid });
+        }
     }
 
     private boolean isPrintable(char aCharacter) {

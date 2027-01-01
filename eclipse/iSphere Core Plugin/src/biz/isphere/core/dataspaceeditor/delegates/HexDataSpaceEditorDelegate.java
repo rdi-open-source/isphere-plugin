@@ -45,6 +45,7 @@ import org.eclipse.ui.part.EditorPart;
 import org.eclipse.ui.texteditor.FindReplaceAction;
 import org.eclipse.wb.swt.SWTResourceManager;
 
+import biz.isphere.base.internal.CharsetHelper;
 import biz.isphere.base.internal.ExceptionHelper;
 import biz.isphere.core.ISpherePlugin;
 import biz.isphere.core.Messages;
@@ -52,6 +53,7 @@ import biz.isphere.core.dataspaceeditor.AbstractDataSpaceEditor;
 import biz.isphere.core.dataspaceeditor.StatusLine;
 import biz.isphere.core.dataspaceeditor.dialog.GoToDialog;
 import biz.isphere.core.internal.FontHelper;
+import biz.isphere.core.internal.exception.UnknownCharacterException;
 import biz.isphere.core.preferences.DoNotAskMeAgain;
 import biz.isphere.core.preferences.DoNotAskMeAgainDialog;
 import biz.isphere.core.swt.widgets.WidgetFactory;
@@ -165,7 +167,7 @@ public class HexDataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate 
 
             String encoding = getWrappedDataSpace().getCCSIDEncoding();
             String description = HexEditorCharsets.findDescription(ccsids, encoding);
-            if (description == null && HexEditorCharsets.isSupported(encoding)) {
+            if (description == null && CharsetHelper.isSupported(encoding)) {
                 /*
                  * The list has no entry for the encoding of the data space,
                  * e.g. UTF-8 or Cp437 of a PC file. The encoding is added, so
@@ -207,6 +209,13 @@ public class HexDataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate 
             }
         });
 
+        dataAreaText.addCharacterRefusedListener(new HexText.CharacterRefusedListener() {
+            public void characterRefused(int codePoint, String charsetName) {
+                setStatusMessage(getCharacterRefusedMessage(codePoint, charsetName));
+                updateStatusLine();
+            }
+        });
+
         dataAreaText.addLongSelectionListener(new SelectionAdapter() {
             @Override
             public void widgetSelected(SelectionEvent e) {
@@ -214,6 +223,23 @@ public class HexDataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate 
                 updateActionStatus();
             }
         });
+    }
+
+    /**
+     * Returns the message for a character, that the char column refused,
+     * because it does not give exactly one byte of the character set. A
+     * character, that the status line cannot show, is shown only with its code
+     * point, see {@link UnknownCharacterException#isShownAsCode(int)}.
+     */
+    private String getCharacterRefusedMessage(int codePoint, String charsetName) {
+        String hexCodePoint = String.format("%04X", Integer.valueOf(codePoint)); //$NON-NLS-1$
+        if (UnknownCharacterException.isShownAsCode(codePoint)) {
+            return Messages.bind(Messages.DataSpaceEditor_Character_code_A_not_one_byte_of_charset_B, new Object[] { hexCodePoint, charsetName });
+        } else {
+            String character = new String(Character.toChars(codePoint));
+            return Messages.bind(Messages.DataSpaceEditor_Character_A_B_not_one_byte_of_charset_C,
+                new Object[] { character, hexCodePoint, charsetName });
+        }
     }
 
     private Properties loadCcsids() {

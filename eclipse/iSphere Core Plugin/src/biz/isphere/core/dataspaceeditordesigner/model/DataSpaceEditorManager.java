@@ -20,16 +20,19 @@ import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 
-import biz.isphere.base.internal.StringHelper;
 import biz.isphere.base.swt.widgets.ButtonLockedListener;
 import biz.isphere.core.Messages;
+import biz.isphere.core.dataspace.DesignerBytes;
 import biz.isphere.core.dataspace.rse.AbstractWrappedDataSpace;
 import biz.isphere.core.dataspace.rse.DE;
 import biz.isphere.core.dataspaceeditordesigner.gui.designer.ControlPayload;
 import biz.isphere.core.dataspaceeditordesigner.listener.AdapterButtonModifiedListener;
 import biz.isphere.core.dataspaceeditordesigner.listener.AdapterTextModifiedListener;
 import biz.isphere.core.dataspaceeditordesigner.listener.IWidgetModifyListener;
+import biz.isphere.core.internal.exception.InvalidFieldValueException;
+import biz.isphere.core.internal.exception.TextDoesNotFitException;
 import biz.isphere.core.internal.exception.UnknownCharacterException;
+import biz.isphere.core.internal.exception.ValueTooLargeException;
 import biz.isphere.core.swt.widgets.WidgetFactory;
 
 /**
@@ -435,10 +438,12 @@ public final class DataSpaceEditorManager {
     /**
      * Shows the data of a field in its control. A field, whose control cannot
      * show its bytes, gets the invalid data warning, e.g. a yes/no field over
-     * <code>Y</code> or a text field over a hexadecimal zero or a line feed,
-     * that the text control cuts off or changes. A field, whose bytes cannot be
-     * converted, gets the invalid data error, e.g. a decimal field over
-     * <code>ABCDE</code>.
+     * <code>Y</code> or a text field, whose text would give other bytes when it
+     * is saved: over a hexadecimal zero or a line feed, that the text control
+     * cuts off or changes, or over a byte, that the CCSID does not define. A
+     * text of a mixed, DBCS or Unicode CCSID, that gives the same bytes, gets
+     * no warning. A field, whose bytes cannot be converted, gets the invalid
+     * data error, e.g. a decimal field over <code>ABCDE</code>.
      * <p>
      * Afterwards the control remembers the value it shows (see
      * {@link #isControlValueChanged(Control)}). Comments and separators have no
@@ -462,9 +467,9 @@ public final class DataSpaceEditorManager {
             if (widget instanceof DText) {
                 String textValue = value.getString(widget.getOffset(), widget.getLength());
                 Text text = (Text)control;
-                setText(text, StringHelper.trimR(textValue));
-                if (textValue.length() != widget.getLength() || !value.isStringRoundTripExact(widget.getOffset(), widget.getLength())
-                    || !StringHelper.getFixLength(text.getText(), widget.getLength()).equals(textValue)) {
+                setText(text, value.trimR(textValue));
+                // the text, that the control shows, would give other bytes
+                if (!value.isStringRoundTripExact(text.getText(), widget.getOffset(), widget.getLength())) {
                     payload.setInvalidDataWarning(true);
                 }
             } else if (widget instanceof DBoolean) {
@@ -567,6 +572,19 @@ public final class DataSpaceEditorManager {
         }
     }
 
+    /**
+     * Writes the value of a control to the bytes of its field. A value, that
+     * cannot be saved, is refused with an exception, whose message names the
+     * field and the input or the value, e.g. a decimal field over
+     * <code>1.2.3</code>, an integer field of 1 byte over <code>200</code>, a
+     * text with a character, that the CCSID does not know, or a text, that
+     * needs more bytes than the field has.
+     *
+     * @param control - control of the field
+     * @param value - data of the data space
+     * @return <code>null</code>, if the value has been written, otherwise the
+     *         exception
+     */
     public Throwable updateDataSpaceFromControl(Control control, DDataSpaceValue value) {
         if (!isManagedControl(control)) {
             return null;
@@ -579,38 +597,88 @@ public final class DataSpaceEditorManager {
 
             if (widget instanceof DText) {
                 String text = ((Text)control).getText();
-                try {
-                    value.setString(text, widget.getOffset(), widget.getLength());
-                } catch (UnknownCharacterException e) {
-                    // name the field in the message
-                    return new UnknownCharacterException(widget.getLabel(), e);
-                }
+                value.setString(text, widget.getOffset(), widget.getLength());
             } else if (widget instanceof DBoolean) {
                 boolean boolValue = ((Button)control).getSelection();
                 value.setBoolean(boolValue, widget.getOffset(), widget.getLength());
             } else if (widget instanceof DTinyInteger) {
-                Byte tinyValue = Byte.parseByte(((Text)control).getText());
-                value.setTiny(tinyValue, widget.getOffset(), widget.getLength());
+                long tinyValue = parseWholeNumber(widget, ((Text)control).getText(), Byte.MIN_VALUE, Byte.MAX_VALUE);
+                value.setTiny((byte)tinyValue, widget.getOffset(), widget.getLength());
             } else if (widget instanceof DShortInteger) {
-                Short shortValue = Short.valueOf(((Text)control).getText());
-                value.setShort(shortValue, widget.getOffset(), widget.getLength());
+                long shortValue = parseWholeNumber(widget, ((Text)control).getText(), Short.MIN_VALUE, Short.MAX_VALUE);
+                value.setShort((short)shortValue, widget.getOffset(), widget.getLength());
             } else if (widget instanceof DInteger) {
-                Integer intValue = Integer.valueOf(((Text)control).getText());
-                value.setInteger(intValue, widget.getOffset(), widget.getLength());
+                long intValue = parseWholeNumber(widget, ((Text)control).getText(), Integer.MIN_VALUE, Integer.MAX_VALUE);
+                value.setInteger((int)intValue, widget.getOffset(), widget.getLength());
             } else if (widget instanceof DLongInteger) {
-                Long longValue = Long.valueOf(((Text)control).getText());
+                long longValue = parseWholeNumber(widget, ((Text)control).getText(), Long.MIN_VALUE, Long.MAX_VALUE);
                 value.setLongInteger(longValue, widget.getOffset(), widget.getLength());
             } else if (widget instanceof DDecimal) {
-                BigDecimal decimalValue = new BigDecimal(((Text)control).getText());
                 DDecimal decimalWidget = (DDecimal)widget;
-                value.setDecimal(decimalValue, decimalWidget.getOffset(), decimalWidget.getLength(), decimalWidget.getFraction());
+                BigDecimal decimalValue = parseDecimal(decimalWidget, ((Text)control).getText());
+                try {
+                    value.setDecimal(decimalValue, decimalWidget.getOffset(), decimalWidget.getLength(), decimalWidget.getFraction());
+                } catch (ValueTooLargeException e) {
+                    return InvalidFieldValueException.valueDoesNotFit(widget.getLabel(), decimalValue, decimalWidget.getLength(),
+                        decimalWidget.getFraction(), e);
+                }
             }
 
+        } catch (UnknownCharacterException e) {
+            // name the field in the message
+            return new UnknownCharacterException(widget.getLabel(), e);
+        } catch (TextDoesNotFitException e) {
+            return InvalidFieldValueException.textDoesNotFit(widget.getLabel(), e);
         } catch (Throwable e) {
             return e;
         }
 
         return null;
+    }
+
+    /**
+     * Returns the value of the input of an integer field.
+     *
+     * @throws InvalidFieldValueException, if the input is not a whole number
+     *         from <code>minValue</code> to <code>maxValue</code>
+     */
+    private long parseWholeNumber(AbstractDWidget widget, String input, long minValue, long maxValue) throws InvalidFieldValueException {
+
+        long number;
+        try {
+            number = Long.parseLong(input);
+        } catch (NumberFormatException e) {
+            throw InvalidFieldValueException.notAWholeNumber(widget.getLabel(), input, minValue, maxValue, e);
+        }
+
+        if (number < minValue || number > maxValue) {
+            throw InvalidFieldValueException.notAWholeNumber(widget.getLabel(), input, minValue, maxValue, null);
+        }
+
+        return number;
+    }
+
+    /**
+     * Returns the value of the input of a decimal field. The decimal separator
+     * may be a comma or a point, as in the editor of a decimal data area.
+     *
+     * @throws InvalidFieldValueException, if the input is not a number or if
+     *         its value does not fit into the field
+     */
+    private BigDecimal parseDecimal(DDecimal widget, String input) throws InvalidFieldValueException {
+
+        BigDecimal value;
+        try {
+            value = new BigDecimal(input.replace(',', '.'));
+        } catch (NumberFormatException e) {
+            throw InvalidFieldValueException.notANumber(widget.getLabel(), input, e);
+        }
+
+        if (!DesignerBytes.fitsDecimal(value, widget.getLength(), widget.getFraction())) {
+            throw InvalidFieldValueException.valueDoesNotFit(widget.getLabel(), value, widget.getLength(), widget.getFraction(), null);
+        }
+
+        return value;
     }
 
     private boolean isLocked(Control control) {

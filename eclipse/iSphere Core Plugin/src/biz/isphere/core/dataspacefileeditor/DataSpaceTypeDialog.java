@@ -37,7 +37,8 @@ import biz.isphere.core.swt.widgets.WidgetFactory;
 /**
  * Asks the user for the type of the content of a PC file, whose properties do
  * not say it, e.g. a file of the writer of iRPGUnit. A user space is selected
- * by default.
+ * by default. A file, whose properties say the type, but no CCSID, that iSphere
+ * can convert, is asked only for the CCSID of its text fields.
  */
 public class DataSpaceTypeDialog extends XDialog {
 
@@ -68,7 +69,7 @@ public class DataSpaceTypeDialog extends XDialog {
         container.setLayout(new GridLayout(2, false));
 
         Label info = new Label(container, SWT.WRAP);
-        info.setText(Messages.bind(Messages.DataSpaceFile_Type_unknown_A, binFile.getName()));
+        info.setText(getInfoText());
         GridData infoLayoutData = new GridData(SWT.FILL, SWT.TOP, true, false, 2, 1);
         infoLayoutData.widthHint = Size.getSize(380);
         info.setLayoutData(infoLayoutData);
@@ -90,6 +91,21 @@ public class DataSpaceTypeDialog extends XDialog {
         setInitialValues();
 
         return container;
+    }
+
+    /**
+     * Returns the text, that tells, why the dialog asks: the type is unknown,
+     * or only the CCSID is missing or not supported.
+     */
+    private String getInfoText() {
+
+        if (!dataSpaceFile.isTypeKnown()) {
+            return Messages.bind(Messages.DataSpaceFile_Type_unknown_A, binFile.getName());
+        } else if (!dataSpaceFile.hasCcsid()) {
+            return Messages.bind(Messages.DataSpaceFile_CCSID_missing_A, binFile.getName());
+        } else {
+            return Messages.bind(Messages.DataSpaceFile_CCSID_not_supported_A_B, binFile.getName(), Integer.toString(dataSpaceFile.getCcsid()));
+        }
     }
 
     private Button createRadioButton(Composite parent, String label) {

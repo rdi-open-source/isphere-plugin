@@ -738,6 +738,17 @@ public class DataSpaceFile {
         return ccsid;
     }
 
+    /**
+     * Returns whether the file names a CCSID of its text fields, valid or not.
+     * A file without properties or whose properties do not name a CCSID has
+     * none, until {@link #setCcsid(int)} is called.
+     *
+     * @return <code>true</code>, if the file names a CCSID
+     */
+    public boolean hasCcsid() {
+        return ccsid != UNKNOWN;
+    }
+
     public void setCcsid(int aCcsid) {
         this.ccsid = aCcsid;
     }
