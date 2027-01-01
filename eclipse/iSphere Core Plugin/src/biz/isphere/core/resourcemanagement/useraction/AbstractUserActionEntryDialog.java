@@ -42,8 +42,8 @@ public abstract class AbstractUserActionEntryDialog extends AbstractEntryDialog 
     private static final String SINGLE_DOMAIN = "SINGLE_DOMAIN";
     private static final String DOMAIN = "DOMAIN";
 
-    private static final String FILE_EXT_RSECMD = "rseuda";
-    private static final String FILE_EXT_RSECMDALL = "rseudaall";
+    private static final String FILE_EXT_RSEUDA = "rseuda";
+    private static final String FILE_EXT_RSEUDAALL = "rseudaall";
 
     private ComboViewer comboViewerProfile;
     private Combo comboProfile;
@@ -56,10 +56,12 @@ public abstract class AbstractUserActionEntryDialog extends AbstractEntryDialog 
     private RSEDomain[] domains;
 
     private class ProfileLabelProvider extends LabelProvider {
+        @Override
         public String getText(Object element) {
             return ((RSEProfile)element).getName();
         }
 
+        @Override
         public Image getImage(Object element) {
             return null;
         }
@@ -78,10 +80,12 @@ public abstract class AbstractUserActionEntryDialog extends AbstractEntryDialog 
     }
 
     private class DomainLabelProvider extends LabelProvider {
+        @Override
         public String getText(Object element) {
             return ((RSEDomain)element).getName();
         }
 
+        @Override
         public Image getImage(Object element) {
             return null;
         }
@@ -104,38 +108,45 @@ public abstract class AbstractUserActionEntryDialog extends AbstractEntryDialog 
         singleDomain = true;
     }
 
+    @Override
     protected String getTitle() {
         return Messages.RSE_UserAction_Management;
     }
 
+    @Override
     protected String getFileSubject() {
         return Messages.RSE_UserActions;
     }
 
+    @Override
     protected String getSubject() {
         return Messages.userActions;
     }
 
+    @Override
     protected String getFileExtension() {
         if (isEditRepository()) {
             return null;
         } else {
             if (singleDomain) {
-                return FILE_EXT_RSECMD;
+                return FILE_EXT_RSEUDA;
             } else {
-                return FILE_EXT_RSECMDALL;
+                return FILE_EXT_RSEUDAALL;
             }
         }
     }
 
+    @Override
     protected String[] getFileExtensions() {
-        return new String[] { FILE_EXT_RSECMD, FILE_EXT_RSECMDALL };
+        return new String[] { FILE_EXT_RSEUDA, FILE_EXT_RSEUDAALL };
     }
 
+    @Override
     protected boolean needWorkspaceArea() {
         return true;
     }
 
+    @Override
     protected void configureWorkspaceArea(Composite compositeWorkspace) {
 
         profiles = getProfiles();
@@ -159,6 +170,7 @@ public abstract class AbstractUserActionEntryDialog extends AbstractEntryDialog 
             comboProfile = comboViewerProfile.getCombo();
             comboProfile.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false, 1, 1));
             comboProfile.addSelectionListener(new SelectionAdapter() {
+                @Override
                 public void widgetSelected(SelectionEvent e) {
                     setProfile(getProfile());
                 }
@@ -170,6 +182,7 @@ public abstract class AbstractUserActionEntryDialog extends AbstractEntryDialog 
 
             checkBoxSingleDomain = WidgetFactory.createCheckbox(compositeWorkspace);
             checkBoxSingleDomain.addSelectionListener(new SelectionAdapter() {
+                @Override
                 public void widgetSelected(SelectionEvent e) {
                     singleDomain = checkBoxSingleDomain.getSelection();
                     setDomain();
@@ -196,6 +209,7 @@ public abstract class AbstractUserActionEntryDialog extends AbstractEntryDialog 
 
     }
 
+    @Override
     protected void loadWorkspaceValues() {
 
         singleDomain = loadBooleanValue(SINGLE_DOMAIN, true);
@@ -227,6 +241,7 @@ public abstract class AbstractUserActionEntryDialog extends AbstractEntryDialog 
         }
     }
 
+    @Override
     protected void storeWorkspaceValues() {
 
         ISelection selection = comboViewerProfile.getSelection();
@@ -280,6 +295,7 @@ public abstract class AbstractUserActionEntryDialog extends AbstractEntryDialog 
         comboDomain.setVisible(singleDomain);
     }
 
+    @Override
     protected String checkWorkspaceArea() {
         if (profiles.length == 0) {
             return Messages.No_domains_available + ".";
@@ -310,12 +326,13 @@ public abstract class AbstractUserActionEntryDialog extends AbstractEntryDialog 
         }
     }
 
+    @Override
     protected int run() {
 
         if (isEditRepository()) {
-            if (getRepository().endsWith(".rsecmd")) {
+            if (getRepository().endsWith("." + FILE_EXT_RSEUDA)) {
                 singleDomain = true;
-            } else if (getRepository().endsWith(".rsecmdall")) {
+            } else if (getRepository().endsWith("." + FILE_EXT_RSEUDAALL)) {
                 singleDomain = false;
             } else {
                 return IDialogConstants.CANCEL_ID;
@@ -402,6 +419,7 @@ public abstract class AbstractUserActionEntryDialog extends AbstractEntryDialog 
 
     }
 
+    @Override
     protected boolean createEmptyRepository(File repository) {
         return saveUserActionsToXML(repository, singleDomain, new RSEUserAction[0]);
     }
@@ -414,8 +432,8 @@ public abstract class AbstractUserActionEntryDialog extends AbstractEntryDialog 
 
     protected abstract RSEUserAction[] getUserActions(RSEDomain domain);
 
-    protected abstract int openEditingDialog(Shell parentShell, boolean editWorkspace, boolean editRepository, boolean editBoth,
-        boolean singleDomain, String workspace, String repository, RSEUserAction[] resourceWorkspace, RSEUserAction[] resourceRepository,
+    protected abstract int openEditingDialog(Shell parentShell, boolean editWorkspace, boolean editRepository, boolean editBoth, boolean singleDomain,
+        String workspace, String repository, RSEUserAction[] resourceWorkspace, RSEUserAction[] resourceRepository,
         RSEUserActionBoth[] resourceBothDifferent, RSEUserAction[] resourceBothEqual);
 
     protected abstract boolean saveUserActionsToXML(File toFile, boolean singleDomain, RSEUserAction[] userActions);

@@ -228,11 +228,19 @@ public class XMLUserActionHelper extends AbstractXmlHelper {
                     }
                     if (event.asEndElement().getName().getLocalPart().equals(DOMAIN_NAME)) {
                         // The domain name in the repository is only for humans.
-                        // It is the translated NLS name.
+                        // It is the translated NLS name. Without a profile
+                        // (edit only the repository) it is all we have.
+                        if (profile == null) {
+                            _domain.setName(elementData.toString());
+                        }
                     } else if (event.asEndElement().getName().getLocalPart().equals(DOMAIN_TYPE)) {
                         int domainIndex = xmlToInteger(elementData.toString());
                         _domain.setDomainType(domainIndex);
-                        _domain.setName(RSEUserActionHelper.mapDomainName(profile.getName(), domainIndex));
+                        if (profile != null) {
+                            _domain.setName(RSEUserActionHelper.mapDomainName(profile.getName(), domainIndex));
+                        } else {
+                            _domain.setName(Integer.toString(domainIndex));
+                        }
                     } else if (event.asEndElement().getName().getLocalPart().equals(ORDER)) {
                         userAction.setOrder(xmlToInteger(elementData.toString()));
                     } else if (event.asEndElement().getName().getLocalPart().equals(LABEL)) {
@@ -261,7 +269,7 @@ public class XMLUserActionHelper extends AbstractXmlHelper {
                         userAction.setFileTypes(xmlToArray(elementData.toString()));
                     } else if (event.asEndElement().getName().getLocalPart().equals(USER_ACTION)) {
 
-                        if (singleDomain && userAction.getDomain().getDomainType() != domain.getDomainType()) {
+                        if (singleDomain && domain != null && userAction.getDomain().getDomainType() != domain.getDomainType()) {
                             throw new InvalidDomainTypeException(RSEUserActionHelper.mapDomainName(userAction.getDomain()));
                         }
 
@@ -270,9 +278,14 @@ public class XMLUserActionHelper extends AbstractXmlHelper {
                             throw new DuplicateUserActionException();
                         }
 
-                        for (String fileType : userAction.getFileTypes()) {
-                            if (!RSENamedTypeHelper.hasNamedType(userAction.getDomain(), fileType)) {
-                                missingNamedTypes.add(fileType);
+                        // The named types are checked against the workspace,
+                        // that does not take part, when only the repository
+                        // is edited.
+                        if (profile != null) {
+                            for (String fileType : userAction.getFileTypes()) {
+                                if (!RSENamedTypeHelper.hasNamedType(userAction.getDomain(), fileType)) {
+                                    missingNamedTypes.add(fileType);
+                                }
                             }
                         }
 
