@@ -289,6 +289,8 @@ public abstract class AbstractCommandEntryDialog extends AbstractEntryDialog {
         }
 
         setCompileType();
+
+        check();
     }
 
     private void setCompileType() {

@@ -289,7 +289,15 @@ public abstract class AbstractFilterEntryDialog extends AbstractEntryDialog {
             }
         }
 
+        // A profile with default filter pools only gets its first pool, like
+        // the domain and compile type of the other entry dialogs.
+        if (comboViewerFilterPool.getSelection().isEmpty() && filterPools.length > 0) {
+            comboViewerFilterPool.setSelection(new StructuredSelection(filterPools[0]), true);
+        }
+
         setFilterPool();
+
+        check();
     }
 
     private void setFilterPool() {

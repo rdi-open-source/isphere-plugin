@@ -74,6 +74,7 @@ public abstract class AbstractEntryDialog extends XDialog {
         return control;
     }
 
+    @Override
     protected Control createDialogArea(Composite parent) {
 
         Composite container = (Composite)super.createDialogArea(parent);
@@ -90,6 +91,7 @@ public abstract class AbstractEntryDialog extends XDialog {
         buttonBoth.setText(Messages.Edit_workspace_and_repository + " " + getSubject());
         buttonBoth.setSelection(true);
         buttonBoth.addSelectionListener(new SelectionAdapter() {
+            @Override
             public void widgetSelected(SelectionEvent e) {
                 compositeWorkspace.setVisible(true);
                 compositeRepository.setVisible(true);
@@ -101,6 +103,7 @@ public abstract class AbstractEntryDialog extends XDialog {
         buttonWorkspace.setText(Messages.Edit_only_workspace + " " + getSubject());
         buttonWorkspace.setSelection(false);
         buttonWorkspace.addSelectionListener(new SelectionAdapter() {
+            @Override
             public void widgetSelected(SelectionEvent e) {
                 compositeWorkspace.setVisible(true);
                 compositeRepository.setVisible(false);
@@ -112,6 +115,7 @@ public abstract class AbstractEntryDialog extends XDialog {
         buttonRepository.setText(Messages.Edit_only_repository + " " + getSubject());
         buttonRepository.setSelection(false);
         buttonRepository.addSelectionListener(new SelectionAdapter() {
+            @Override
             public void widgetSelected(SelectionEvent e) {
                 compositeWorkspace.setVisible(false);
                 compositeRepository.setVisible(true);
@@ -244,9 +248,17 @@ public abstract class AbstractEntryDialog extends XDialog {
                 displayRepositoryFileNameExtensionError();
                 return false;
             }
+        } else if (endsWithOtherRepositoryNameExtension(fileName)) {
+            // Appending the expected extension would name another file.
+            displayRepositoryFileNameExtensionError();
+            return false;
         }
 
         return true;
+    }
+
+    private boolean endsWithOtherRepositoryNameExtension(String fileName) {
+        return !checkRepositoryNameExtension(fileName) && endsWithExtension(fileName, getFileExtensions());
     }
 
     private String getRepositoryName() {
@@ -254,8 +266,11 @@ public abstract class AbstractEntryDialog extends XDialog {
     }
 
     private boolean checkRepositoryNameExtension(String fileName) {
+        return endsWithExtension(fileName, getFileExtensionsInternal());
+    }
 
-        String[] fileExtensions = getFileExtensionsInternal();
+    private boolean endsWithExtension(String fileName, String[] fileExtensions) {
+
         for (int idx = 0; idx < fileExtensions.length; idx++) {
             if (fileName.endsWith("." + fileExtensions[idx])) {
                 return true;
@@ -288,13 +303,16 @@ public abstract class AbstractEntryDialog extends XDialog {
         return extensions.toString();
     }
 
+    @Override
     protected void okPressed() {
 
         String repository = getRepository();
 
-        if (!checkRepositoryNameExtension(repository)) {
+        // In workspace-only mode the repository is not used, so its name stays
+        // as it is.
+        if (!isEditWorkspace() && !checkRepositoryNameExtension(repository)) {
             if (getFileExtensionsInternal().length == 1) {
-                repository = repository + "." + getFileExtensionsInternal()[0]; //$NON-NLS-1$ 
+                repository = repository + "." + getFileExtensionsInternal()[0]; //$NON-NLS-1$
                 textRepository.setText(repository);
             } else {
                 displayRepositoryFileNameExtensionError();
@@ -381,12 +399,14 @@ public abstract class AbstractEntryDialog extends XDialog {
 
     }
 
+    @Override
     protected void createButtonsForButtonBar(Composite parent) {
         okButton = createButton(parent, IDialogConstants.OK_ID, Messages.OK, false);
         okButton.setEnabled(false);
         createButton(parent, IDialogConstants.CANCEL_ID, Messages.Cancel, false);
     }
 
+    @Override
     protected void configureShell(Shell newShell) {
         super.configureShell(newShell);
         newShell.setText(getTitle());
