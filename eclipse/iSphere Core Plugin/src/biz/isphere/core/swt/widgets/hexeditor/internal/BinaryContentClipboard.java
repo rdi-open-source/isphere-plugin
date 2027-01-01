@@ -382,10 +382,11 @@ public final class BinaryContentClipboard {
         File lock = null;
         if (clipboardFile.equals(lastPaste)) {
             for (int i = 0; i < 9999; ++i) {
-                String fileName = CLIPBOARD_FILE_NAME_PASTED.replaceFirst("{0}", String.valueOf(i)); //$NON-NLS-1$
+                String fileName = CLIPBOARD_FILE_NAME_PASTED.replace("{0}", String.valueOf(i)); //$NON-NLS-1$
                 File clipboardDir = new File(CLIPBOARD_FOLDER_PATH);
                 lastPaste = new File(clipboardDir, fileName);
-                lock = new File(clipboardDir, fileName + ".lock"); //$NON-NLS-1$
+                // the same lock as for a further paste and for dispose()
+                lock = getLockFromFile(lastPaste);
                 if (!lock.exists()) {
                     if (!lastPaste.exists() || lastPaste.delete()) {
                         break;
