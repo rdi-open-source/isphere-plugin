@@ -22,6 +22,7 @@ import org.eclipse.core.runtime.Status;
 import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.jface.action.IMenuManager;
 import org.eclipse.jface.action.IToolBarManager;
+import org.eclipse.jface.action.LegacyActionTools;
 import org.eclipse.jface.action.MenuManager;
 import org.eclipse.jface.dialogs.Dialog;
 import org.eclipse.jface.dialogs.MessageDialog;
@@ -501,7 +502,7 @@ public abstract class AbstractDataSpaceMonitorView extends ViewPart implements I
             if (dEditor.isGenerated()) {
                 generatedEditor.setText(Messages.Generated_editor);
             } else {
-                generatedEditor.setText(dEditor.getNameAndDescription());
+                generatedEditor.setText(LegacyActionTools.escapeMnemonics(dEditor.getNameAndDescription()));
             }
             generatedEditor.setLayoutData(createGridDataFillAndGrab(1));
 

@@ -11,6 +11,7 @@ package biz.isphere.core.dataspaceeditordesigner.model;
 import java.math.BigDecimal;
 import java.util.EventListener;
 
+import org.eclipse.jface.action.LegacyActionTools;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
@@ -750,7 +751,7 @@ public final class DataSpaceEditorManager {
 
         Label label = new Label(parent, style);
         if (!DComment.NONE.equals(widget.getLabel())) {
-            label.setText(widget.getLabel());
+            label.setText(LegacyActionTools.escapeMnemonics(widget.getLabel()));
         }
         GridData layoutData = new GridData();
         layoutData.horizontalAlignment = SWT.FILL;
@@ -764,7 +765,8 @@ public final class DataSpaceEditorManager {
 
     private void createLabel(Composite parent, AbstractDWidget widget) {
         Label label = new Label(parent, SWT.NONE);
-        label.setText(widget.getLabel());
+        // An '&' of the user's label would be taken for a mnemonic.
+        label.setText(LegacyActionTools.escapeMnemonics(widget.getLabel()));
     }
 
 }
