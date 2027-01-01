@@ -20,6 +20,7 @@ import biz.isphere.core.dataspace.IDataSpace;
 import biz.isphere.core.dataspace.file.DataSpaceFile;
 import biz.isphere.core.dataspaceeditor.CharacterDataAreaConverter;
 import biz.isphere.core.internal.RemoteObject;
+import biz.isphere.core.internal.exception.InvalidDecimalBytesException;
 import biz.isphere.core.internal.exception.TextDoesNotFitException;
 
 /**
@@ -187,8 +188,9 @@ public class FileDataSpace implements IDataSpace {
 
     /**
      * Returns the bytes in the representation of {@link IDataSpace#getBytes()}:
-     * the bytes of the file for user spaces and character data areas, the
-     * converted value for decimal and logical data areas.
+     * the bytes of the file for user spaces and character data areas, the value
+     * zoned like an RPG subfield of type ZONED for decimal data areas and
+     * <code>1</code> or <code>0</code> for logical data areas.
      */
     public byte[] getBytes() throws Throwable {
 
@@ -204,13 +206,22 @@ public class FileDataSpace implements IDataSpace {
     /**
      * Sets the bytes in the representation of {@link IDataSpace#getBytes()}. A
      * user space takes any length, the length of a character data area is
-     * fixed. The value of a decimal data area is stored packed, the value of a
-     * logical data area as x'F0'/x'F1'.
+     * fixed. The zoned value of a decimal data area is stored packed, the value
+     * of a logical data area as x'F0'/x'F1'.
+     *
+     * @throws InvalidDecimalBytesException, if the bytes of a decimal data area
+     *         are not a zoned decimal value; the file stays unchanged
      */
     public void setBytes(byte[] bytes) throws Throwable {
 
         if (isDecimal()) {
-            Throwable exception = setValue(DesignerBytes.toDecimal(bytes, getLength(), getDecimalPositions()));
+            BigDecimal value;
+            try {
+                value = DesignerBytes.toDecimal(bytes, getLength(), getDecimalPositions());
+            } catch (NumberFormatException e) {
+                throw new InvalidDecimalBytesException(bytes, getLength(), getDecimalPositions(), e);
+            }
+            Throwable exception = setValue(value);
             if (exception != null) {
                 throw exception;
             }

@@ -35,6 +35,7 @@ import biz.isphere.core.dataspaceeditordesigner.model.AbstractDWidget;
 import biz.isphere.core.dataspaceeditordesigner.model.DDataSpaceValue;
 import biz.isphere.core.dataspaceeditordesigner.model.DEditor;
 import biz.isphere.core.dataspaceeditordesigner.model.DataSpaceEditorManager;
+import biz.isphere.core.internal.exception.InvalidDecimalBytesException;
 import biz.isphere.core.internal.exception.InvalidFieldValueException;
 import biz.isphere.core.internal.exception.UnknownCharacterException;
 import biz.isphere.core.internal.exception.ValueTooLargeException;
@@ -226,9 +227,8 @@ public class DataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate imp
     /**
      * Saves the fields, that the user changed. A field, that the user did not
      * change, keeps its bytes, also if it cannot show them, e.g. a yes/no field
-     * over <code>Y</code>, a decimal field over <code>ABCDE</code> or a text
-     * field over a hexadecimal zero. Of overlapping fields the changed one
-     * wins.
+     * over <code>Y</code>, a decimal field over blanks or a text field over a
+     * hexadecimal zero. Of overlapping fields the changed one wins.
      */
     @Override
     public void doSave(IProgressMonitor aMonitor) {
@@ -295,6 +295,11 @@ public class DataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate imp
 
         if (exception instanceof InvalidFieldValueException) {
             // invalid input of the user, e.g. a decimal field over 1.2.3
+            return false;
+        }
+
+        if (exception instanceof InvalidDecimalBytesException) {
+            // a layout with a text field over a decimal data area
             return false;
         }
 

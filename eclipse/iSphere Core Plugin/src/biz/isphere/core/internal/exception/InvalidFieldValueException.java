@@ -87,8 +87,7 @@ public class InvalidFieldValueException extends Exception {
 
     /**
      * Creates the exception for the value of a decimal field, that does not fit
-     * into the field: too large, too many decimal positions or no digit left
-     * for the negative sign.
+     * into the field: too large or too many decimal positions.
      *
      * @param fieldLabel - label of the field
      * @param value - value of the input

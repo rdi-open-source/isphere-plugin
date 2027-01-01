@@ -362,10 +362,13 @@ public abstract class AbstractDataSpaceMonitorView extends ViewPart implements I
     }
 
     /**
-     * Creates the UI job, that shows the data of a data space. A negative value
-     * of a decimal data area, that has no bytes for the editor (see
+     * Creates the UI job, that shows the data of a data space. A value of a
+     * decimal data area, that has no bytes for the editor, because it has more
+     * digits than the data area (see
      * {@link DesignerBytes#fitsDecimal(BigDecimal, int, int)}), is shown as
-     * empty fields with a message instead of an error.
+     * empty fields with a message instead of an error. This is only a
+     * safeguard: the zoned bytes of the editor have room for every value of the
+     * data area, also for a negative value, that needs all digits.
      *
      * @param name - name of the job
      * @param dataSpace - data space, whose data is shown

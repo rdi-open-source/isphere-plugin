@@ -31,6 +31,7 @@ import biz.isphere.core.dataspace.file.DataSpaceFile;
 import biz.isphere.core.dataspaceeditordesigner.model.DDataSpaceValue;
 import biz.isphere.core.dataspacefileeditor.FileDataSpace;
 import biz.isphere.core.internal.RemoteObject;
+import biz.isphere.core.internal.exception.InvalidDecimalBytesException;
 
 /**
  * Offline tests of the content of the data space file editor.
@@ -117,9 +118,9 @@ public class TestFileDataSpace {
         assertEquals("12.50", dataSpace.getDecimalValue().toPlainString()); //$NON-NLS-1$
 
         assertNull(dataSpace.setValue(new BigDecimal("-1.25"))); //$NON-NLS-1$
-        // the file stores the value packed, the designer gets the digits
+        // the file stores the value packed, the designer gets it zoned
         assertArrayEquals(new byte[] { 0x00, 0x12, 0x5D }, file.getBytes());
-        assertArrayEquals("-0125".getBytes(), dataSpace.getBytes()); //$NON-NLS-1$
+        assertArrayEquals(new byte[] { (byte)0xF0, (byte)0xF0, (byte)0xF1, (byte)0xF2, (byte)0xD5 }, dataSpace.getBytes());
         assertEquals("-1.25", dataSpace.getDecimalValue().toPlainString()); //$NON-NLS-1$
 
         assertNotNull(dataSpace.setValue(new BigDecimal("1234.5"))); //$NON-NLS-1$
@@ -150,25 +151,44 @@ public class TestFileDataSpace {
         assertNull(logical.checkContent());
 
         DataSpaceFile decimal = newDecimal(5, 2, new byte[] { 0x01, 0x25, 0x0C });
-        new FileDataSpace(decimal).setBytes("-0125".getBytes()); //$NON-NLS-1$
+        new FileDataSpace(decimal).setBytes(new byte[] { (byte)0xF0, (byte)0xF0, (byte)0xF1, (byte)0xF2, (byte)0xD5 });
         assertArrayEquals(new byte[] { 0x00, 0x12, 0x5D }, decimal.getBytes());
         assertNull(decimal.checkContent());
     }
 
     @Test
-    public void testDecimalWithoutBytesOfDesigner() throws Throwable {
-        // A negative value, that needs all digits, has no room for the sign
+    public void testDecimalNeedingAllDigitsOfDesigner() throws Throwable {
+        // A negative value, that needs all digits: the sign is the zone of the
+        // last digit
         byte[] bytes = new byte[] { 0x12, 0x34, 0x5D };
-        DataSpaceFile decimal = newDecimal(5, 2, bytes);
+        DataSpaceFile decimal = newDecimal(5, 2, bytes.clone());
         assertNull(decimal.checkContent());
         assertEquals("-123.45", decimal.getDecimalValue().toPlainString()); //$NON-NLS-1$
+        FileDataSpace dataSpace = new FileDataSpace(decimal);
+        byte[] zoned = dataSpace.getBytes();
+        assertArrayEquals(new byte[] { (byte)0xF1, (byte)0xF2, (byte)0xF3, (byte)0xF4, (byte)0xD5 }, zoned);
+
+        dataSpace.setBytes(zoned);
+        assertArrayEquals(bytes, decimal.getBytes());
+        assertNull(decimal.checkContent());
+    }
+
+    @Test
+    public void testInvalidBytesOfDesigner() throws Throwable {
+        // A layout with a text field over a decimal data area wrote bytes, that
+        // are not a zoned decimal value: nothing is saved, the message names
+        // the bytes.
+        byte[] bytes = new byte[] { 0x01, 0x25, 0x0C };
+        DataSpaceFile decimal = newDecimal(5, 2, bytes.clone());
         try {
-            new FileDataSpace(decimal).getBytes();
-            fail("IllegalArgumentException expected."); //$NON-NLS-1$
-        } catch (IllegalArgumentException e) {
-            // expected
+            new FileDataSpace(decimal).setBytes(new byte[] { (byte)0xF0, (byte)0xF0, (byte)0xF1, (byte)0xF5, (byte)0x90 });
+            fail("InvalidDecimalBytesException expected."); //$NON-NLS-1$
+        } catch (InvalidDecimalBytesException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("F0F0F1F590")); //$NON-NLS-1$
+            assertTrue(e.getCause() instanceof NumberFormatException);
         }
         assertArrayEquals(bytes, decimal.getBytes());
+        assertNull(decimal.checkContent());
     }
 
     @Test

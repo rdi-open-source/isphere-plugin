@@ -22,19 +22,22 @@ import java.math.BigDecimal;
 
 import org.junit.Test;
 
+import biz.isphere.base.internal.ByteHelper;
 import biz.isphere.base.internal.StringHelper;
 import biz.isphere.core.dataspaceeditor.CharacterDataAreaConverter;
 import biz.isphere.core.dataspaceeditordesigner.model.DDataSpaceValue;
 import biz.isphere.core.internal.exception.TextDoesNotFitException;
 import biz.isphere.core.internal.exception.UnknownCharacterException;
+import biz.isphere.core.internal.exception.ValueTooLargeException;
 
 /**
- * Tests, whether {@link DDataSpaceValue} tells the bytes, that a yes/no field
- * or a text field of the Data Space Editor Designer cannot show, converts text
- * fields as the editor of a character data area, counts the length of a field
- * in bytes, also in mixed, DBCS and Unicode CCSIDs, and refuses characters,
- * that the CCSID does not know, and texts, that do not fit. Offline, no IBM i
- * needed, without Eclipse on the class path.
+ * Tests, whether {@link DDataSpaceValue} tells the bytes, that a yes/no field,
+ * a text field or a decimal field of the Data Space Editor Designer cannot
+ * show, converts text fields as the editor of a character data area, counts the
+ * length of a field in bytes, also in mixed, DBCS and Unicode CCSIDs, refuses
+ * characters, that the CCSID does not know, and texts and values, that do not
+ * fit, and writes decimal fields zoned like an RPG subfield, whatever the
+ * CCSID. Offline, no IBM i needed, without a running Eclipse.
  */
 public class TestDDataSpaceValue {
 
@@ -183,21 +186,53 @@ public class TestDDataSpaceValue {
     @Test
     public void testDecimalInBytes() throws Exception {
 
-        // UTF-16: 5 digits need 10 bytes
-        DDataSpaceValue utf16 = createValue(1200, new byte[5]);
-        try {
-            utf16.setDecimal(new BigDecimal("1.5"), 0, 5, 2); //$NON-NLS-1$
-            fail("TextDoesNotFitException expected."); //$NON-NLS-1$
-        } catch (TextDoesNotFitException e) {
-            assertEquals(10, e.getNeededBytes());
-            assertEquals(5, e.getLength());
+        // zoned like an RPG subfield: the same bytes in every CCSID
+        int[] ccsids = new int[] { 273, 37, 1200, 5035, 62224 };
+        for (int ccsid : ccsids) {
+            assertDecimalInBytes(Integer.toString(ccsid), createValue(ccsid, newDecimalBuffer()));
         }
-        assertArrayEquals(new byte[5], utf16.getBytes());
 
-        // single byte
-        DDataSpaceValue value = createValue(273, new byte[5]);
-        value.setDecimal(new BigDecimal("1.5"), 0, 5, 2); //$NON-NLS-1$
-        assertEquals("F0F0F1F5F0", hex(value.getBytes(), 0, 5)); //$NON-NLS-1$
+        // without converter
+        assertDecimalInBytes("no converter", DDataSpaceValue.getCharacterInstance(null, null, newDecimalBuffer())); //$NON-NLS-1$
+    }
+
+    @Test
+    public void testDecimalTooLargeIsRefused() throws Exception {
+
+        byte[] bytes = newDecimalBuffer();
+        DDataSpaceValue value = createValue(273, bytes.clone());
+
+        assertDecimalTooLarge(value, "1234.5"); //$NON-NLS-1$
+        assertDecimalTooLarge(value, "-1234.5"); //$NON-NLS-1$
+        // too many decimal positions
+        assertDecimalTooLarge(value, "1.234"); //$NON-NLS-1$
+        assertArrayEquals(bytes, value.getBytes());
+    }
+
+    @Test
+    public void testIsDecimalRoundTripExact() throws Exception {
+
+        // AAAAAA, 0-150 of older versions of iSphere, zoned -1.50 and 1.50
+        // with the sign C, x'9' as sign
+        DDataSpaceValue value = createValue(273, ByteHelper.parseHexString("C1C1C1F060F1F5F0F0F0F1F5D0F0F0F1F5C0F0F0F1F590")); //$NON-NLS-1$
+
+        // the old form: RPG reads 1.50, the designer would write F0F0F1F5F0
+        assertEquals("1.50", value.getDecimal(3, 5, 2).toPlainString()); //$NON-NLS-1$
+        assertFalse(value.isDecimalRoundTripExact(3, 5, 2));
+
+        assertEquals("-1.50", value.getDecimal(8, 5, 2).toPlainString()); //$NON-NLS-1$
+        assertTrue(value.isDecimalRoundTripExact(8, 5, 2));
+
+        assertEquals("1.50", value.getDecimal(13, 5, 2).toPlainString()); //$NON-NLS-1$
+        assertFalse(value.isDecimalRoundTripExact(13, 5, 2));
+
+        try {
+            value.getDecimal(18, 5, 2);
+            fail("NumberFormatException expected."); //$NON-NLS-1$
+        } catch (NumberFormatException e) {
+            // expected
+        }
+        assertFalse(value.isDecimalRoundTripExact(18, 5, 2));
     }
 
     @Test
@@ -316,6 +351,40 @@ public class TestDDataSpaceValue {
 
         fail("UnknownCharacterException expected: " + text); //$NON-NLS-1$
         return null;
+    }
+
+    /**
+     * Returns 11 bytes: a decimal field of 5 bytes at offset 3, in front and
+     * behind bytes of other fields.
+     */
+    private byte[] newDecimalBuffer() {
+        return ByteHelper.parseHexString("AAAAAA4040404040BBBBBB"); //$NON-NLS-1$
+    }
+
+    private void assertDecimalInBytes(String message, DDataSpaceValue value) throws Exception {
+
+        value.setDecimal(new BigDecimal("-1.5"), 3, 5, 2); //$NON-NLS-1$
+        assertEquals(message, "AAAAAAF0F0F1F5D0BBBBBB", hex(value.getBytes(), 0, 11)); //$NON-NLS-1$
+        assertEquals(message, "-1.50", value.getDecimal(3, 5, 2).toPlainString()); //$NON-NLS-1$
+        assertTrue(message, value.isDecimalRoundTripExact(3, 5, 2));
+
+        value.setDecimal(new BigDecimal("123.45"), 3, 5, 2); //$NON-NLS-1$
+        assertEquals(message, "AAAAAAF1F2F3F4F5BBBBBB", hex(value.getBytes(), 0, 11)); //$NON-NLS-1$
+        assertEquals(message, "123.45", value.getDecimal(3, 5, 2).toPlainString()); //$NON-NLS-1$
+
+        // a negative value, that needs all digits
+        value.setDecimal(new BigDecimal("-123.40"), 3, 5, 2); //$NON-NLS-1$
+        assertEquals(message, "AAAAAAF1F2F3F4D0BBBBBB", hex(value.getBytes(), 0, 11)); //$NON-NLS-1$
+        assertEquals(message, "-123.40", value.getDecimal(3, 5, 2).toPlainString()); //$NON-NLS-1$
+    }
+
+    private void assertDecimalTooLarge(DDataSpaceValue value, String decimal) throws Exception {
+        try {
+            value.setDecimal(new BigDecimal(decimal), 3, 5, 2);
+            fail("ValueTooLargeException expected for " + decimal); //$NON-NLS-1$
+        } catch (ValueTooLargeException e) {
+            assertEquals(new BigDecimal(decimal), e.getValue());
+        }
     }
 
     private void assertSetString(int ccsid, String text, String expectedHex) throws Exception {

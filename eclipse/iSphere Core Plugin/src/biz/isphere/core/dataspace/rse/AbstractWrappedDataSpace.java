@@ -29,6 +29,7 @@ import biz.isphere.core.dataspaceeditor.QWCRDTAA;
 import biz.isphere.core.internal.ISeries;
 import biz.isphere.core.internal.RemoteObject;
 import biz.isphere.core.internal.exception.IllegalMethodAccessException;
+import biz.isphere.core.internal.exception.InvalidDecimalBytesException;
 
 public abstract class AbstractWrappedDataSpace implements IDataSpace {
 
@@ -405,7 +406,9 @@ public abstract class AbstractWrappedDataSpace implements IDataSpace {
 
     /**
      * Writes the bytes to the data area. Every error is thrown and not logged
-     * here: the caller of setBytes() reports it.
+     * here: the caller of setBytes() reports it. The bytes of a decimal data
+     * area, that are not a zoned decimal value, are refused with an
+     * {@link InvalidDecimalBytesException} before the data area is written.
      */
     private void setDataAreaBytes(byte[] bytes) throws Throwable {
 
@@ -422,7 +425,13 @@ public abstract class AbstractWrappedDataSpace implements IDataSpace {
             CharacterDataArea characterDataArea = (CharacterDataArea)getOrLoadDataSpace();
             saveCharacterDataAreaBytes(characterDataArea, bytes);
         } else if (DECIMAL.equals(type)) {
-            writeDecimalValue(DesignerBytes.toDecimal(bytes, getLength(), getDecimalPositions()));
+            BigDecimal value;
+            try {
+                value = DesignerBytes.toDecimal(bytes, getLength(), getDecimalPositions());
+            } catch (NumberFormatException e) {
+                throw new InvalidDecimalBytesException(bytes, getLength(), getDecimalPositions(), e);
+            }
+            writeDecimalValue(value);
         } else if (LOGICAL.equals(type)) {
             writeBooleanValue(Boolean.valueOf(DesignerBytes.toBoolean(bytes)));
         } else {

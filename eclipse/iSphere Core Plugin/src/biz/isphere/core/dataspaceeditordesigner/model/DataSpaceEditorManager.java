@@ -443,8 +443,11 @@ public final class DataSpaceEditorManager {
      * is saved: over a hexadecimal zero or a line feed, that the text control
      * cuts off or changes, or over a byte, that the CCSID does not define. A
      * text of a mixed, DBCS or Unicode CCSID, that gives the same bytes, gets
-     * no warning. A field, whose bytes cannot be converted, gets the invalid
-     * data error, e.g. a decimal field over <code>ABCDE</code>.
+     * no warning. So does a decimal field over bytes, that RPG reads, but that
+     * would be saved otherwise, e.g. the sign C or the old form
+     * <code>0-150</code> of older versions of iSphere, that RPG reads as 1.50.
+     * A field, whose bytes cannot be converted, gets the invalid data error,
+     * e.g. a decimal field over blanks.
      * <p>
      * Afterwards the control remembers the value it shows (see
      * {@link #isControlValueChanged(Control)}). Comments and separators have no
@@ -497,8 +500,13 @@ public final class DataSpaceEditorManager {
                 Long longValue = value.getLongInteger(widget.getOffset(), widget.getLength());
                 setText((Text)control, longValue.toString());
             } else if (widget instanceof DDecimal) {
-                BigDecimal decimalValue = value.getDecimal(widget.getOffset(), widget.getLength(), ((DDecimal)widget).getFraction());
+                int fraction = ((DDecimal)widget).getFraction();
+                BigDecimal decimalValue = value.getDecimal(widget.getOffset(), widget.getLength(), fraction);
                 setText((Text)control, decimalValue.toPlainString());
+                // RPG reads the bytes, but saving would give other bytes
+                if (!value.isDecimalRoundTripExact(widget.getOffset(), widget.getLength(), fraction)) {
+                    payload.setInvalidDataWarning(true);
+                }
             }
 
         } catch (Throwable e) {

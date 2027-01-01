@@ -85,10 +85,10 @@ public interface IDataSpace {
      * <ul>
      * <li>user space (*USRSPC) and character data area (*CHAR): the bytes of
      * the object;</li>
-     * <li>decimal data area (*DEC): the digits as characters of the default
-     * charset of the JVM, without decimal point, as many characters as the data
-     * area has digits. A negative sign takes the place of the first digit, e.g.
-     * <code>-0125</code> for -1.25 with length 5 and 2 decimal positions (see
+     * <li>decimal data area (*DEC): zoned like an RPG subfield of type ZONED,
+     * one byte per digit, without decimal point, as many bytes as the data area
+     * has digits, the sign in the zone of the last digit, e.g. x'F0F0F1F2D5'
+     * for -1.25 with length 5 and 2 decimal positions (see
      * {@link DesignerBytes#fromDecimal(BigDecimal, int, int)});</li>
      * <li>logical data area (*LGL): <code>1</code> or <code>0</code> (see
      * {@link DesignerBytes#fromBoolean(boolean)}).</li>
@@ -96,8 +96,8 @@ public interface IDataSpace {
      *
      * @return content as bytes
      * @throws IllegalArgumentException, if the value of a decimal data area has
-     *         no such representation: a negative value, that needs all digits,
-     *         e.g. -123.45 with length 5 and 2 decimal positions
+     *         no such representation: a value with more digits than the data
+     *         area
      * @throws Throwable, if the content cannot be read
      */
     public byte[] getBytes() throws Throwable;

@@ -12,9 +12,9 @@ import java.io.CharConversionException;
 import java.math.BigDecimal;
 import java.nio.ByteBuffer;
 
-import biz.isphere.base.internal.BigDecimalHelper;
 import biz.isphere.base.internal.ByteHelper;
 import biz.isphere.base.internal.StringHelper;
+import biz.isphere.core.dataspace.DesignerBytes;
 import biz.isphere.core.dataspace.rse.AbstractWrappedDataSpace;
 import biz.isphere.core.dataspace.rse.DE;
 import biz.isphere.core.dataspaceeditor.CharacterDataAreaConverter;
@@ -46,10 +46,11 @@ public class DDataSpaceValue {
      * Designer shows.
      *
      * @param remoteObject - data space
-     * @param converter - converter of the text, yes/no and decimal fields, as
+     * @param converter - converter of the text and yes/no fields, as
      *        {@link biz.isphere.core.dataspace.IDataSpace#getCharacterDataAreaConverter()}
      *        returns it, also with the string type of a bidi CCSID, or
-     *        <code>null</code> for a decimal or logical data area
+     *        <code>null</code> for a decimal or logical data area; decimal
+     *        fields are zoned and need no converter
      * @param bytes - bytes of the data space
      * @return value of the data space
      */
@@ -287,26 +288,66 @@ public class DDataSpaceValue {
         replaceBytes(buffer, offset, length);
     }
 
+    /**
+     * Returns the value of a decimal field. The bytes are zoned like an RPG
+     * subfield of type ZONED and read as RPG reads them, whatever the
+     * converter, see {@link DesignerBytes#toDecimal(byte[], int, int, int)}.
+     *
+     * @param offset - offset of the field
+     * @param length - total number of digits of the field
+     * @param fraction - number of decimal positions of the field
+     * @return value of the field
+     * @throws NumberFormatException, if the bytes are not a zoned decimal value
+     */
     public BigDecimal getDecimal(int offset, int length, int fraction) {
         ensureDecimalType();
-        String data = convertByteArrayToString(bytes, offset, length);
-        String digits = data.substring(0, length - fraction);
-        String decPos = data.substring(length - fraction);
-        return new BigDecimal(digits + "." + decPos);
+        return DesignerBytes.toDecimal(bytes, offset, length, fraction);
     }
 
-    public void setDecimal(BigDecimal value, int offset, int length, int fraction) throws CharConversionException, ValueTooLargeException {
+    /**
+     * Writes the value to the bytes of a decimal field, zoned like an RPG
+     * subfield of type ZONED, whatever the converter, see
+     * {@link DesignerBytes#fromDecimal(BigDecimal, int, int)}. A value, that
+     * does not fit, is refused and the bytes stay unchanged.
+     *
+     * @param value - value of the field
+     * @param offset - offset of the field
+     * @param length - total number of digits of the field
+     * @param fraction - number of decimal positions of the field
+     * @throws ValueTooLargeException, if the value has more integer or decimal
+     *         positions than the field
+     */
+    public void setDecimal(BigDecimal value, int offset, int length, int fraction) throws ValueTooLargeException {
         ensureDecimalType();
 
-        String strDigits = StringHelper.getFixLength("", length - fraction, "9");
-        String strFraction = StringHelper.getFixLength("", fraction, "9");
-        BigDecimal maxValue = new BigDecimal(strDigits + "." + strFraction);
-        if (value.compareTo(maxValue) > 0) {
-            throw new ValueTooLargeException(value);
+        byte[] fieldBytes;
+        try {
+            fieldBytes = DesignerBytes.fromDecimal(value, length, fraction);
+        } catch (IllegalArgumentException e) {
+            throw new ValueTooLargeException(value, e);
         }
 
-        String data = BigDecimalHelper.getFixLength(value, length, fraction);
-        putText(data.replaceAll("\\.", ""), offset, length);
+        System.arraycopy(fieldBytes, 0, bytes, offset, length);
+    }
+
+    /**
+     * Returns whether {@link #setDecimal(BigDecimal, int, int, int)} writes the
+     * value, that {@link #getDecimal(int, int, int)} returns, to the bytes,
+     * that the field has. It does not, if RPG reads the bytes, but the designer
+     * would write other bytes, e.g. the sign C or the old form
+     * <code>0-150</code>, that older versions of iSphere wrote and that RPG
+     * reads as 1.50, or if the bytes are not a zoned decimal value, see
+     * {@link DesignerBytes#isCanonicalDecimal(byte[], int, int, int)}.
+     *
+     * @param offset - offset of the field
+     * @param length - total number of digits of the field
+     * @param fraction - number of decimal positions of the field
+     * @return <code>true</code>, if the bytes do not change, otherwise
+     *         <code>false</code>
+     */
+    public boolean isDecimalRoundTripExact(int offset, int length, int fraction) {
+        ensureDecimalType();
+        return DesignerBytes.isCanonicalDecimal(bytes, offset, length, fraction);
     }
 
     private String convertByteArrayToString(byte[] bytes, int offset, int length) {

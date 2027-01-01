@@ -822,6 +822,10 @@ public class Messages extends NLS {
 
     public static String Invalid_length_Length_must_be_greater_or_equal_1;
 
+    public static String Invalid_length_Length_must_be_between_A_and_B;
+
+    public static String Invalid_decimal_positions_Must_be_between_A_and_B;
+
     public static String Horizontal_span_is_missing_Please_specify_a_span;
 
     public static String Invalid_horizontal_span_Span_must_be_between_A_and_B;
@@ -2093,6 +2097,7 @@ public class Messages extends NLS {
     public static String DataSpaceFile_CCSID_not_supported_A_B;
     public static String DataSpaceEditor_Character_A_B_not_one_byte_of_charset_C;
     public static String DataSpaceEditor_Character_code_A_not_one_byte_of_charset_B;
+    public static String DataSpaceEditor_Layout_wrote_no_decimal_value_A_B_C;
     // Data space PC files (end)
 
     static {

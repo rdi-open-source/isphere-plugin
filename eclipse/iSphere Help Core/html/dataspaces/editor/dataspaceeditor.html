@@ -37,18 +37,13 @@
 	<p>
 	Or press the [Cancel] button to use the default editor.
 	<p>
-	An editor cannot show a negative value of a decimal data area (*DEC),
-	whose integer part needs all integer digits, e.g. -123.40 with length 5
-	and 2 decimal positions, or a negative value of a decimal data area,
-	that has only decimal positions, because the negative sign takes the
-	place of the first digit. Such a value is shown in the default editor
-	instead, and the status line tells why.
-	<p>
 	The status line names the fields, that cannot show their data, e.g. a
 	yes/no field over a byte other than 1 or 0, a decimal field over bytes,
-	that are not digits, or a text field over a hexadecimal zero or a line
-	break. Such a field is saved only if you change it. Otherwise its bytes
-	stay as they are.
+	that are not a zoned decimal value, a decimal field over bytes, that RPG
+	reads, but that would be saved otherwise, e.g. the sign C or an old
+	value with a minus sign in front of the digits, or a text field over a
+	hexadecimal zero or a line break. Such a field is saved only if you change it. Otherwise
+	its bytes stay as they are.
 	<p>
 	Text fields convert their text as the editor of a character data area
 	does, also with a bidi CCSID, e.g. 420 or 424, each field on its own.

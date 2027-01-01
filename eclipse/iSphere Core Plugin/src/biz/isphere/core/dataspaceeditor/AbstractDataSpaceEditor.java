@@ -356,9 +356,11 @@ public abstract class AbstractDataSpaceEditor extends EditorPart implements IFin
      * {@link CharacterDataAreaText}). So is a character data area with bytes,
      * that its CCSID does not define (see {@link CharacterDataAreaConverter}).
      * A decimal data area, whose value the editor selected from the Data Space
-     * Editor Designer cannot show (see
-     * {@link DesignerBytes#fitsDecimal(BigDecimal, int, int)}), is shown in the
-     * default editor of decimal data areas.
+     * Editor Designer cannot show, because the value has more digits than the
+     * data area (see {@link DesignerBytes#fitsDecimal(BigDecimal, int, int)}),
+     * is shown in the default editor of decimal data areas. This is only a
+     * safeguard: the zoned bytes of the editor have room for every value of the
+     * data area, also for a negative value, that needs all digits.
      *
      * @return editor delegate
      */

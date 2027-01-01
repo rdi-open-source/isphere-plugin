@@ -33,6 +33,12 @@ import biz.isphere.core.dataspaceeditordesigner.model.DataSpaceEditorManager;
 
 public class DWidgetDialog extends AbstractDialog {
 
+    /**
+     * Maximum number of digits of a decimal field, as of an RPG subfield of
+     * type ZONED.
+     */
+    private static final int MAX_DECIMAL_LENGTH = 63;
+
     private DEditor dEditor;
     private Class<? extends AbstractDWidget> widgetClass;
     private DTemplateWidget widgetTemplate;
@@ -109,7 +115,14 @@ public class DWidgetDialog extends AbstractDialog {
             textLength.setText("0"); //$NON-NLS-1$
             textLength.addModifyListener(new ModifyListener() {
                 public void modifyText(ModifyEvent event) {
-                    validateLength();
+                    /*
+                     * A smaller length can make the decimal positions invalid.
+                     * Checked only with a valid length, because a valid check
+                     * clears the message of the status line.
+                     */
+                    if (validateLength()) {
+                        validateFraction();
+                    }
                 }
             });
         }
@@ -196,13 +209,24 @@ public class DWidgetDialog extends AbstractDialog {
         return true;
     }
 
+    /**
+     * Checks the length: at least 1, for a decimal field 1 to 63 digits. An
+     * empty length is invalid.
+     */
     private boolean validateLength() {
         if (!DataSpaceEditorManager.hasLength(widgetClass)) {
             return true;
         }
 
-        if (getIntValue(textLength) <= 0) {
+        int length = getIntValue(textLength);
+        if (length <= 0) {
             setErrorMessage(textLength, Messages.Invalid_length_Length_must_be_greater_or_equal_1);
+            return false;
+        }
+
+        if (isDecimalField() && length > MAX_DECIMAL_LENGTH) {
+            setErrorMessage(textLength, Messages.bind(Messages.Invalid_length_Length_must_be_between_A_and_B,
+                new Object[] { Integer.toString(1), Integer.toString(MAX_DECIMAL_LENGTH) }));
             return false;
         }
 
@@ -210,13 +234,39 @@ public class DWidgetDialog extends AbstractDialog {
         return true;
     }
 
+    /**
+     * Checks the decimal positions of a decimal field: 0 to the length. An
+     * empty value is invalid. With an invalid length the upper limit is 63, the
+     * largest length; the length listener checks again, when the length is
+     * valid.
+     */
     private boolean validateFraction() {
         if (!DataSpaceEditorManager.hasFraction(widgetClass)) {
             return true;
         }
 
+        int length = getIntValue(textLength);
+        boolean isValidLength = length >= 1 && length <= MAX_DECIMAL_LENGTH;
+        int maxFraction;
+        if (isValidLength) {
+            maxFraction = length;
+        } else {
+            maxFraction = MAX_DECIMAL_LENGTH;
+        }
+
+        int fraction = getIntValue(textFraction);
+        if (fraction < 0 || fraction > maxFraction) {
+            setErrorMessage(textFraction, Messages.bind(Messages.Invalid_decimal_positions_Must_be_between_A_and_B,
+                new Object[] { Integer.toString(0), Integer.toString(maxFraction) }));
+            return false;
+        }
+
         clearErrorMessage(textFraction);
         return true;
+    }
+
+    private boolean isDecimalField() {
+        return DDecimal.class.equals(widgetClass);
     }
 
     private boolean validateHorizontalSpan() {
@@ -248,20 +298,28 @@ public class DWidgetDialog extends AbstractDialog {
         widgetTemplate = new DTemplateWidget(widgetClass, label, offset, length, fraction, horizontalSpan);
     }
 
+    /**
+     * Returns the value of an integer field or -1, if it is empty or not a
+     * number.
+     */
     private int getIntValue(Text text) {
         if (text == null) {
             return -1;
         }
-        return IntHelper.tryParseInt(text.getText());
+        return IntHelper.tryParseInt(text.getText(), -1).intValue();
     }
 
+    /**
+     * Returns the value of a combo box or -1, if it is empty or not a number.
+     */
     private int getIntValue(Combo combo) {
         if (combo == null) {
             return -1;
         }
-        return IntHelper.tryParseInt(combo.getText());
+        return IntHelper.tryParseInt(combo.getText(), -1).intValue();
     }
 
+    @Override
     protected void setInitialValues() {
 
         if (widget == null) {

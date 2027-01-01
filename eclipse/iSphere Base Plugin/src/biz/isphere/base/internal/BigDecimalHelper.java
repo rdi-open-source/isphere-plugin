@@ -14,28 +14,21 @@ import biz.isphere.base.Messages;
 
 public final class BigDecimalHelper {
 
-    public static String getFixLength(byte[] bytes, int length, int fraction) {
-        String value = new String(bytes);
-        String strDigits = value.substring(0, length - fraction);
-        String strFraction = value.substring(length - fraction);
-        return strDigits + "." + strFraction; //$NON-NLS-1$
-    }
-
     /**
-     * Returns a decimal value as text of fixed length, e.g. <code>001.25</code>
-     * for 1.25 with length 5 and 2 decimal positions. The text has
-     * <code>length</code> digits and a decimal point. A negative sign takes the
-     * place of the first digit: <code>-01.25</code>.
+     * Returns the digits of a decimal value without sign and without decimal
+     * point, filled up with zeros in front to <code>length</code> digits, e.g.
+     * <code>00125</code> for 1.25 and for -1.25 with length 5 and 2 decimal
+     * positions.
      *
      * @param decimal - decimal value
      * @param length - total number of digits
      * @param fraction - number of decimal positions
-     * @return the value as text in the form <code>IIII.FF</code>
+     * @return <code>length</code> digits
      * @throws IllegalArgumentException, if the value has more decimal positions
-     *         than <code>fraction</code> or does not fit into
-     *         <code>length</code> digits, the negative sign included
+     *         than <code>fraction</code> or more digits than
+     *         <code>length</code>
      */
-    public static String getFixLength(BigDecimal decimal, int length, int fraction) {
+    public static String getDigits(BigDecimal decimal, int length, int fraction) {
 
         BigDecimal value;
         try {
@@ -44,41 +37,12 @@ public final class BigDecimalHelper {
             throw produceDoesNotFitException(decimal, length, fraction);
         }
 
-        String[] parts = value.abs().toPlainString().split("\\."); //$NON-NLS-1$
-        String strDigits = removeLeadingZeros(parts[0]);
-        String strFraction = ""; //$NON-NLS-1$
-        if (parts.length > 1) {
-            strFraction = parts[1];
-        }
-
-        int integerPositions = length - fraction;
-        if (value.signum() < 0) {
-            // The negative sign needs a position in front of the decimal point.
-            integerPositions--;
-        }
-
-        if (strDigits.length() > integerPositions) {
+        String digits = value.abs().unscaledValue().toString();
+        if (digits.length() > length) {
             throw produceDoesNotFitException(decimal, length, fraction);
         }
 
-        strDigits = StringHelper.getFixLengthLeading(strDigits, integerPositions, "0"); //$NON-NLS-1$
-        if (value.signum() < 0) {
-            strDigits = "-" + strDigits; //$NON-NLS-1$
-        }
-
-        String decimalValue = strDigits + "." + strFraction; //$NON-NLS-1$
-
-        return decimalValue;
-    }
-
-    private static String removeLeadingZeros(String digits) {
-
-        int start = 0;
-        while (start < digits.length() && digits.charAt(start) == '0') {
-            start++;
-        }
-
-        return digits.substring(start);
+        return StringHelper.getFixLengthLeading(digits, length, "0"); //$NON-NLS-1$
     }
 
     private static IllegalArgumentException produceDoesNotFitException(BigDecimal decimal, int length, int fraction) {

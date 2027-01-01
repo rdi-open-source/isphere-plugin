@@ -68,6 +68,22 @@
 		Note: Some fields may require additional information, such as <i>length</i>
 		or <i>fraction</i>.
 	<p>
+		Decimal fields are zoned like an RPG subfield of type ZONED: one byte
+		per digit, the sign in the zone of the last digit, F for plus and D for
+		minus, e.g. x'F0F0F1F5D0' for -1.50 with length 5 and 2 decimal
+		positions, whatever the CCSID of the data space object. A decimal
+		field has a length of 1 to 63 digits and 0 to <i>length</i> decimal
+		positions (<i>fraction</i>).
+	<p>
+		A decimal field shows the value, that RPG reads, also from bytes, that
+		the designer would save otherwise, e.g. the sign C or another zone in
+		front of the last digit. Older versions of iSphere saved negative
+		values with a minus sign in front of the digits, e.g. <code>0-150</code>
+		for -1.50, which RPG reads as the positive value 1.50: such a field
+		shows the positive value. The editor and the monitor name these fields as fields,
+		that cannot show their data, and the editor saves their bytes only if
+		you change the field.
+	<p>
 		<img src="assets/dialog_editorwodata.gif" align="middle">
 	<p>To verify your work, select in the RSE tree the data space
 		object you are defining, then drag & drop it onto the right side of
