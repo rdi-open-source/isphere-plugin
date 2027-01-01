@@ -263,7 +263,6 @@
         <setEntry value="com.ibm.rational.developer.ibmi.rpgtools.lumfeature@default:default"/>
         <setEntry value="com.ibm.rdi.lum.kit.trynbuy*9.8.0.202304041708@default:default"/>
         <setEntry value="com.jcraft.jsch@default:default"/>
-        <setEntry value="com.linoma.rpgtoolbox@default:default"/>
         <setEntry value="com.sun.el@default:default"/>
         <setEntry value="com.sun.jna.platform@default:default"/>
         <setEntry value="com.sun.jna@default:default"/>
