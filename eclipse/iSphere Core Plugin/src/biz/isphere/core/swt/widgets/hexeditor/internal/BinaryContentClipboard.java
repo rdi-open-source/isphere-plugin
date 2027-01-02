@@ -47,6 +47,8 @@ import org.eclipse.swt.dnd.Transfer;
 import org.eclipse.swt.dnd.TransferData;
 import org.eclipse.swt.widgets.Display;
 
+import biz.isphere.core.swt.widgets.hexeditor.CopyDoesNotFitException;
+
 /**
  * A clipboard for binary content. Data up to 4Mbytes is made available as text
  * as well
@@ -268,6 +270,9 @@ public final class BinaryContentClipboard {
      * @param start
      * @param insert
      * @return
+     * @throws CopyDoesNotFitException in overwrite mode, when the copy is
+     *         longer than the bytes from <code>start</code> to the end of the
+     *         content; nothing has been pasted then
      * @throws IOException when the file of a large copy can be neither renamed
      *         nor copied; nothing has been pasted then
      */
@@ -279,6 +284,16 @@ public final class BinaryContentClipboard {
         return getContents(content, charset, start, insert);
     }
 
+    /**
+     * Pastes the clipboard contents into a BinaryContent.
+     *
+     * @return number of the pasted bytes
+     * @throws CopyDoesNotFitException in overwrite mode, when the copy is
+     *         longer than the bytes from <code>start</code> to the end of the
+     *         content; nothing has been pasted then
+     * @throws IOException when the file of a large copy can be neither renamed
+     *         nor copied; nothing has been pasted then
+     */
     public long getContents(BinaryContent content, String charset, long start, boolean insert) throws IOException {
 
         long total = tryGettingFiles(content, start, insert);
@@ -387,7 +402,7 @@ public final class BinaryContentClipboard {
 
         long total = lastPaste.length();
         if (!insert && total > content.length() - start) {
-            return 0L;
+            throw new CopyDoesNotFitException(total, content.length() - start);
         }
 
         File lock = null;
@@ -480,7 +495,7 @@ public final class BinaryContentClipboard {
         }
     }
 
-    private long tryGettingFiles(BinaryContent content, long start, boolean insert) {
+    private long tryGettingFiles(BinaryContent content, long start, boolean insert) throws CopyDoesNotFitException {
 
         String[] files = (String[])myClipboard.getContents(FileTransfer.getInstance());
         if (files == null) {
@@ -492,9 +507,9 @@ public final class BinaryContentClipboard {
             for (int i = 0; i < files.length; ++i) {
                 File file = new File(files[i]);
                 total += file.length();
-                if (total > content.length() - start) {
-                    return 0L; // would overflow
-                }
+            }
+            if (total > content.length() - start) {
+                throw new CopyDoesNotFitException(total, content.length() - start);
             }
         }
         total = 0L;
@@ -527,7 +542,7 @@ public final class BinaryContentClipboard {
         return total;
     }
 
-    private long tryGettingMemoryByteArray(BinaryContent content, String charset, long start, boolean insert) {
+    private long tryGettingMemoryByteArray(BinaryContent content, String charset, long start, boolean insert) throws CopyDoesNotFitException {
 
         byte[] byteArray = (byte[])myClipboard.getContents(MemoryByteArrayTransfer.getInstance());
         if (byteArray == null) {
@@ -552,7 +567,7 @@ public final class BinaryContentClipboard {
         } else if (total <= content.length() - start) {
             content.overwrite(buffer, start);
         } else {
-            total = 0L;
+            throw new CopyDoesNotFitException(total, content.length() - start);
         }
 
         return total;

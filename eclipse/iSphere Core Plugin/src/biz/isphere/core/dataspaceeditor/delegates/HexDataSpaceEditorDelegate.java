@@ -58,6 +58,7 @@ import biz.isphere.core.internal.exception.UnknownCharacterException;
 import biz.isphere.core.preferences.DoNotAskMeAgain;
 import biz.isphere.core.preferences.DoNotAskMeAgainDialog;
 import biz.isphere.core.swt.widgets.WidgetFactory;
+import biz.isphere.core.swt.widgets.hexeditor.CopyDoesNotFitException;
 import biz.isphere.core.swt.widgets.hexeditor.HexText;
 import biz.isphere.core.swt.widgets.hexeditor.internal.BinaryContent;
 import biz.isphere.core.swt.widgets.hexeditor.internal.BinaryContentFinder;
@@ -219,7 +220,7 @@ public class HexDataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate 
 
         dataAreaText.addPasteFailedListener(new HexText.PasteFailedListener() {
             public void pasteFailed(IOException exception) {
-                setStatusMessage(Messages.bind(Messages.DataSpaceEditor_Copied_bytes_not_pasted_A, ExceptionHelper.getLocalizedMessage(exception)));
+                setStatusMessage(getPasteFailedMessage(exception));
                 updateStatusLine();
             }
         });
@@ -231,6 +232,18 @@ public class HexDataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate 
                 updateActionStatus();
             }
         });
+    }
+
+    /**
+     * Returns the message, why the copied bytes have not been pasted.
+     */
+    private String getPasteFailedMessage(IOException exception) {
+        if (exception instanceof CopyDoesNotFitException) {
+            CopyDoesNotFitException notFit = (CopyDoesNotFitException)exception;
+            return Messages.bind(Messages.DataSpaceEditor_Copy_of_A_bytes_does_not_fit_B, Long.valueOf(notFit.getCopyLength()),
+                Long.valueOf(notFit.getAvailableLength()));
+        }
+        return Messages.bind(Messages.DataSpaceEditor_Copied_bytes_not_pasted_A, ExceptionHelper.getLocalizedMessage(exception));
     }
 
     /**

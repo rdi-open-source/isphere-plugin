@@ -28,7 +28,9 @@ import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.eclipse.swt.dnd.Clipboard;
 import org.eclipse.swt.dnd.Transfer;
@@ -37,6 +39,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import biz.isphere.core.swt.widgets.hexeditor.CopyDoesNotFitException;
 import biz.isphere.core.swt.widgets.hexeditor.internal.BinaryContent;
 import biz.isphere.core.swt.widgets.hexeditor.internal.BinaryContentClipboard;
 
@@ -70,6 +73,12 @@ import biz.isphere.core.swt.widgets.hexeditor.internal.BinaryContentClipboard;
  * editor writes the clipboard file without a mapping; the tests, that map it,
  * do so to make the rename fail.
  * <p>
+ * Error found with the test of the hex editor in RDi 9.6: in overwrite mode a
+ * copy, that did not fit from the caret to the end, was not pasted without a
+ * message. Since then the clipboard throws a
+ * <code>CopyDoesNotFitException</code>, for a small copy, a text of another
+ * program, a large copy and files copied in the file explorer.
+ * <p>
  * The tests write nothing to the system clipboard: a clipboard of the test
  * takes its place, and the clipboard files go into a folder of the test.
  */
@@ -81,6 +90,7 @@ public class TestBinaryContentClipboard {
     private String clipboardFolderPath;
     private File folder;
     private File[] systemClipboard;
+    private Map<String, Object> otherClipboardData;
     private List<BinaryContent> contents;
     private RandomAccessFile holder;
     private FileLock lock;
@@ -97,6 +107,7 @@ public class TestBinaryContentClipboard {
         folder.mkdir();
         BinaryContentClipboard.CLIPBOARD_FOLDER_PATH = folder.getAbsolutePath();
         systemClipboard = new File[1];
+        otherClipboardData = new HashMap<String, Object>();
         contents = new ArrayList<BinaryContent>();
     }
 
@@ -337,6 +348,168 @@ public class TestBinaryContentClipboard {
         clipboard.dispose();
     }
 
+    @Test
+    public void testSmallCopyDoesNotFit() throws Exception {
+
+        BinaryContentClipboard clipboard = createClipboard();
+        BinaryContent content = createContent();
+        clipboard.setContents(new BinaryContent(new byte[] { 1, 2, 3, 4 }), null, 0L, 4L);
+
+        assertDoesNotFit(clipboard, content, null, 13L, 4L, 3L);
+
+        clipboard.dispose();
+    }
+
+    @Test
+    public void testSmallCopyFitsExactly() throws Exception {
+
+        BinaryContentClipboard clipboard = createClipboard();
+        BinaryContent content = createContent();
+        clipboard.setContents(new BinaryContent(new byte[] { 1, 2, 3, 4 }), null, 0L, 4L);
+
+        long total = clipboard.getContents(content, null, 12L, false);
+
+        assertEquals("pasted bytes", 4L, total); //$NON-NLS-1$
+        assertEquals("content", Arrays.toString(new byte[] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4 }), readContent(content)); //$NON-NLS-1$
+
+        clipboard.dispose();
+    }
+
+    @Test
+    public void testTextDoesNotFit() throws Exception {
+
+        BinaryContentClipboard clipboard = createClipboard();
+        BinaryContent content = createContent();
+        // copied in another program
+        otherClipboardData.put("TextTransfer", "ABCD"); //$NON-NLS-1$ //$NON-NLS-2$
+
+        assertDoesNotFit(clipboard, content, "ISO-8859-1", 13L, 4L, 3L); //$NON-NLS-1$
+
+        clipboard.dispose();
+    }
+
+    @Test
+    public void testTextFitsExactly() throws Exception {
+
+        BinaryContentClipboard clipboard = createClipboard();
+        BinaryContent content = createContent();
+        otherClipboardData.put("TextTransfer", "ABCD"); //$NON-NLS-1$ //$NON-NLS-2$
+
+        long total = clipboard.getContents(content, "ISO-8859-1", 12L, false); //$NON-NLS-1$
+
+        assertEquals("pasted bytes", 4L, total); //$NON-NLS-1$
+        assertEquals("last pasted byte", 'D', readByte(content, 15L)); //$NON-NLS-1$
+
+        clipboard.dispose();
+    }
+
+    @Test
+    public void testLargeCopyDoesNotFit() throws Exception {
+
+        BinaryContentClipboard clipboard = createClipboard();
+        BinaryContent content = createContent();
+        copyToClipboardFile();
+        File clipboardFile = systemClipboard[0];
+
+        assertDoesNotFit(clipboard, content, null, 13L, 4L, 3L);
+
+        assertEquals("clipboard", clipboardFile, systemClipboard[0]); //$NON-NLS-1$
+        assertEquals("files left", "[javahexeditorClipboard.tmp]", getFileNames()); //$NON-NLS-1$ //$NON-NLS-2$
+
+        clipboard.dispose();
+    }
+
+    @Test
+    public void testLargeCopyFitsExactly() throws Exception {
+
+        BinaryContentClipboard clipboard = createClipboard();
+        BinaryContent content = createContent();
+        copyToClipboardFile();
+
+        long total = clipboard.getContents(content, null, 12L, false);
+
+        assertEquals("pasted bytes", 4L, total); //$NON-NLS-1$
+        assertEquals("content", Arrays.toString(new byte[] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4 }), readContent(content)); //$NON-NLS-1$
+
+        content.dispose();
+        clipboard.dispose();
+    }
+
+    @Test
+    public void testFilesDoNotFit() throws Exception {
+
+        BinaryContentClipboard clipboard = createClipboard();
+        BinaryContent content = createContent();
+        copyFilesInFileExplorer();
+
+        assertDoesNotFit(clipboard, content, null, 12L, 5L, 4L);
+
+        clipboard.dispose();
+    }
+
+    @Test
+    public void testFilesFitExactly() throws Exception {
+
+        BinaryContentClipboard clipboard = createClipboard();
+        BinaryContent content = createContent();
+        copyFilesInFileExplorer();
+
+        long total = clipboard.getContents(content, null, 11L, false);
+
+        assertEquals("pasted bytes", 5L, total); //$NON-NLS-1$
+        assertEquals("content", Arrays.toString(new byte[] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5 }), readContent(content)); //$NON-NLS-1$
+
+        content.dispose();
+        clipboard.dispose();
+    }
+
+    @Test
+    public void testInsertHasNoLimit() throws Exception {
+
+        BinaryContentClipboard clipboard = createClipboard();
+        BinaryContent content = createContent();
+        clipboard.setContents(new BinaryContent(new byte[] { 1, 2, 3, 4 }), null, 0L, 4L);
+
+        long total = clipboard.getContents(content, null, 16L, true);
+
+        assertEquals("pasted bytes", 4L, total); //$NON-NLS-1$
+        assertEquals("length", 20L, content.length()); //$NON-NLS-1$
+
+        clipboard.dispose();
+    }
+
+    /**
+     * Pastes in overwrite mode and checks, that the copy is refused as too long
+     * and that the content is unchanged.
+     */
+    private void assertDoesNotFit(BinaryContentClipboard clipboard, BinaryContent content, String charset, long start, long copyLength,
+        long availableLength) throws Exception {
+
+        String before = readContent(content);
+        try {
+            clipboard.getContents(content, charset, start, false);
+            fail("CopyDoesNotFitException expected"); //$NON-NLS-1$
+        } catch (CopyDoesNotFitException e) {
+            assertEquals("copy length", copyLength, e.getCopyLength()); //$NON-NLS-1$
+            assertEquals("available length", availableLength, e.getAvailableLength()); //$NON-NLS-1$
+        }
+        assertEquals("content", before, readContent(content)); //$NON-NLS-1$
+    }
+
+    /**
+     * Does, what the file explorer does, when two files are copied: it puts
+     * their paths into the clipboard, the hex editor pastes them one after the
+     * other.
+     */
+    private void copyFilesInFileExplorer() throws Exception {
+        File first = new File(folder, "first.bin"); //$NON-NLS-1$
+        writeFile(first, new byte[] { 1, 2 });
+        File second = new File(folder, "second.bin"); //$NON-NLS-1$
+        writeFile(second, new byte[] { 3, 4, 5 });
+        // in reverse order, as the hex editor expects them
+        otherClipboardData.put("FileTransfer", new String[] { second.getAbsolutePath(), first.getAbsolutePath() }); //$NON-NLS-1$
+    }
+
     private boolean isWindows() {
         return File.separatorChar == '\\';
     }
@@ -370,7 +543,7 @@ public class TestBinaryContentClipboard {
         Field field = BinaryContentClipboard.class.getDeclaredField("myClipboard"); //$NON-NLS-1$
         field.setAccessible(true);
         ((Clipboard)field.get(clipboard)).dispose();
-        field.set(clipboard, new TestClipboard(display, systemClipboard));
+        field.set(clipboard, new TestClipboard(display, systemClipboard, otherClipboardData));
         return clipboard;
     }
 
@@ -456,19 +629,22 @@ public class TestBinaryContentClipboard {
 
     /**
      * Takes the place of the system clipboard: it holds the file, that the hex
-     * editor put into the clipboard, for all clipboards of a test. Like the
-     * system clipboard, it refuses an access after <code>dispose()</code> and
-     * from another thread, e.g. of
-     * <code>BinaryContentClipboard.finalize()</code>, which would count the
-     * references to the pasted file down once more.
+     * editor put into the clipboard, for all clipboards of a test, and the
+     * other data by the simple name of its transfer, e.g. a small copy of the
+     * hex editor or the text of another program. Like the system clipboard, it
+     * refuses an access after <code>dispose()</code> and from another thread,
+     * e.g. of <code>BinaryContentClipboard.finalize()</code>, which would count
+     * the references to the pasted file down once more.
      */
     private static class TestClipboard extends Clipboard {
 
         private File[] systemClipboard;
+        private Map<String, Object> otherData;
 
-        public TestClipboard(Display display, File[] systemClipboard) {
+        public TestClipboard(Display display, File[] systemClipboard, Map<String, Object> otherData) {
             super(display);
             this.systemClipboard = systemClipboard;
+            this.otherData = otherData;
         }
 
         @Override
@@ -481,21 +657,26 @@ public class TestBinaryContentClipboard {
             if (isFileTransfer(transfer)) {
                 return systemClipboard[0];
             }
-            return null;
+            return otherData.get(transfer.getClass().getSimpleName());
         }
 
         @Override
         public void clearContents() {
             checkWidget();
             systemClipboard[0] = null;
+            otherData.clear();
         }
 
         @Override
         public void setContents(Object[] data, Transfer[] transfers) {
             checkWidget();
+            systemClipboard[0] = null;
+            otherData.clear();
             for (int i = 0; i < transfers.length; i++) {
                 if (isFileTransfer(transfers[i])) {
                     systemClipboard[0] = (File)data[i];
+                } else {
+                    otherData.put(transfers[i].getClass().getSimpleName(), data[i]);
                 }
             }
         }

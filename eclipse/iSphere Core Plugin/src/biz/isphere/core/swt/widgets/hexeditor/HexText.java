@@ -144,13 +144,15 @@ public final class HexText extends Composite implements IGoToTarget {
 
     /**
      * Used to notify, that the copied bytes have not been pasted, because the
-     * file of a large copy could be neither renamed nor copied.
+     * file of a large copy could be neither renamed nor copied, or because the
+     * copy does not fit from the caret to the end in overwrite mode.
      */
     public static interface PasteFailedListener extends EventListener {
         /**
          * Notifies the listener, that the copied bytes have not been pasted.
          *
-         * @param exception - why the file of the copy could not be copied
+         * @param exception - why the file of the copy could not be copied, or a
+         *        {@link CopyDoesNotFitException}
          */
         public void pasteFailed(IOException exception);
     }
@@ -1791,9 +1793,10 @@ public final class HexText extends Composite implements IGoToTarget {
      * DND.CLIPBOARD clipboard contents or, if there is no selection, inserts at
      * the current caret offset. Overwrite mode replaces contents at the current
      * caret offset, unless pasting would overflow the content length, in which
-     * case does nothing. When the file of a large copy can be neither renamed
-     * nor copied, nothing is pasted and the {@link PasteFailedListener}s are
-     * notified.
+     * case nothing is pasted and the {@link PasteFailedListener}s are notified
+     * with a {@link CopyDoesNotFitException}. When the file of a large copy can
+     * be neither renamed nor copied, nothing is pasted and the
+     * {@link PasteFailedListener}s are notified.
      */
     public void paste() {
 

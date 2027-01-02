@@ -2098,6 +2098,7 @@ public class Messages extends NLS {
     public static String DataSpaceEditor_Character_A_B_not_one_byte_of_charset_C;
     public static String DataSpaceEditor_Character_code_A_not_one_byte_of_charset_B;
     public static String DataSpaceEditor_Copied_bytes_not_pasted_A;
+    public static String DataSpaceEditor_Copy_of_A_bytes_does_not_fit_B;
     public static String DataSpaceEditor_Layout_wrote_no_decimal_value_A_B_C;
     // Data space PC files (end)
 
