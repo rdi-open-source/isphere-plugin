@@ -27,7 +27,6 @@ import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
-import java.nio.MappedByteBuffer;
 import java.nio.channels.FileChannel;
 import java.util.ArrayList;
 import java.util.EventListener;
@@ -196,8 +195,8 @@ public final class BinaryContent {
         }
     }
 
-    public static final long mappedFileBufferLength = 2048 * 1024; // for mapped
-    // file
+    public static final long fileWriteBufferLength = 2048 * 1024; // parts, in
+    // which a file is written
 
     // I/O
 
@@ -673,35 +672,19 @@ public final class BinaryContent {
             dst.setLength(length);
             FileChannel channel = dst.getChannel();
 
-            ByteBuffer buffer = null;
-            for (long position = 0L; position < length; position += mappedFileBufferLength) {
-                int partLength = (int)Math.min(mappedFileBufferLength, length - position);
-                boolean bufferFromMap = true;
-                try {
-                    buffer = channel.map(FileChannel.MapMode.READ_WRITE, position, partLength);
-                } catch (IOException e) {
-                    // gcj 4.3.0 channel maps work differently than sun's:
-                    // gcj won't accept two calls to channel.map with a
-                    // different position, sun does
-                    // gcj will happily accept maps of size bigger than
-                    // available memory, sun won't
-                    // to access past the 2Gb barrier there is no choice but use
-                    // plain ByteBuffers in gcj
-                    bufferFromMap = false;
-                    if (buffer == null) {
-                        buffer = ByteBuffer.allocateDirect((int)mappedFileBufferLength);
-                    }
-                    buffer.position(0);
-                    buffer.limit(partLength);
-                }
+            // Written through a buffer, not mapped into memory: on Windows a
+            // mapped file can be neither truncated nor renamed nor deleted,
+            // until the mapped buffer has been garbage collected, so that the
+            // clipboard could neither take a smaller copy nor paste it.
+            ByteBuffer buffer = ByteBuffer.allocateDirect((int)Math.min(fileWriteBufferLength, length));
+            for (long position = 0L; position < length; position += fileWriteBufferLength) {
+                int partLength = (int)Math.min(fileWriteBufferLength, length - position);
+                buffer.clear();
+                buffer.limit(partLength);
                 get(buffer, start + position);
-                if (bufferFromMap) {
-                    ((MappedByteBuffer)buffer).force();
-                    buffer = null;
-                } else {
-                    buffer.position(0);
-                    buffer.limit(partLength);
-                    channel.write(buffer, position);
+                buffer.flip();
+                while (buffer.hasRemaining()) {
+                    channel.write(buffer, position + buffer.position());
                 }
             }
             channel.force(true);

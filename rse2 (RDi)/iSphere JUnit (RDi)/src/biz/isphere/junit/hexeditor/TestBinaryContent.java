@@ -782,9 +782,9 @@ public class TestBinaryContent {
     }
 
     /**
-     * Deletes a file, that <code>BinaryContent.get(File, ...)</code> wrote
-     * through a mapped buffer. On Windows the file cannot be deleted, until the
-     * buffer has been garbage collected.
+     * Deletes a file, that <code>BinaryContent.get(File, ...)</code> wrote. It
+     * tries again after a garbage collection, while the file cannot be deleted,
+     * e.g. on Windows, while it is mapped into memory.
      */
     private void deleteMappedFile(File file) throws InterruptedException {
         for (int i = 0; i < 10 && !file.delete(); i++) {

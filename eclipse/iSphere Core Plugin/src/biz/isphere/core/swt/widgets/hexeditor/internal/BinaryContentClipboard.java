@@ -441,9 +441,8 @@ public final class BinaryContentClipboard {
 
     /**
      * Moves a file to a new name. A file, that cannot be renamed, is copied: on
-     * Windows a file, that has been written through a memory mapped buffer,
-     * e.g. by {@link BinaryContent#get(File, long, long)}, cannot be renamed
-     * until the buffer has been garbage collected.
+     * Windows e.g. a file, that another program holds open, or that is mapped
+     * into memory, until the mapped buffer has been garbage collected.
      *
      * @param file - file to move
      * @param newFile - new name of the file

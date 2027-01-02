@@ -57,17 +57,25 @@ import biz.isphere.core.swt.widgets.hexeditor.internal.BinaryContentClipboard;
  * <p>
  * Error found with the test of the hex editor in RDi 9.6: the first paste of a
  * large copy did nothing in most cases, without a message, but counted a
- * reference in the lock file. The hex editor writes the clipboard file through
- * a memory mapped buffer, and on Windows such a file cannot be renamed to the
+ * reference in the lock file. The hex editor wrote the clipboard file through a
+ * memory mapped buffer, and on Windows such a file cannot be renamed to the
  * pasted file, until the buffer has been garbage collected; the result of the
  * rename was not checked. And <code>dispose()</code> left the clipboard file
  * open until the end of the workbench, when it could not empty it, because it
  * was still mapped.
  * <p>
+ * Error found with the review of that fix: a copy of more than 4 MB, that is
+ * smaller than the copy before, was lost without a message, because the mapped
+ * clipboard file could not be truncated to its length. Since then the hex
+ * editor writes the clipboard file without a mapping; the tests, that map it,
+ * do so to make the rename fail.
+ * <p>
  * The tests write nothing to the system clipboard: a clipboard of the test
  * takes its place, and the clipboard files go into a folder of the test.
  */
 public class TestBinaryContentClipboard {
+
+    private static final int MIB = 1024 * 1024;
 
     private Display display;
     private String clipboardFolderPath;
@@ -208,8 +216,8 @@ public class TestBinaryContentClipboard {
         BinaryContent otherContent = createContent();
         copyToClipboardFile();
         File clipboardFile = systemClipboard[0];
-        // written like the hex editor writes it, through a mapped buffer, that
-        // has not been garbage collected yet
+        // mapped into memory, as the hex editor wrote it, by a buffer, that has
+        // not been garbage collected yet: the rename fails
         mapFile(clipboardFile);
 
         // overwrite mode, as in the data space editor
@@ -259,6 +267,49 @@ public class TestBinaryContentClipboard {
     }
 
     @Test
+    public void testLargeCopyCanBeTruncatedAtOnce() throws Exception {
+
+        BinaryContentClipboard clipboard = createClipboard();
+        BinaryContent content = createContent(5 * MIB, (byte)0x11);
+
+        clipboard.setContents(content, null, 0L, content.length());
+
+        // a mapped file could not be truncated, until the mapped buffer has
+        // been garbage collected
+        File clipboardFile = systemClipboard[0];
+        RandomAccessFile file = new RandomAccessFile(clipboardFile, "rw"); //$NON-NLS-1$
+        try {
+            file.setLength(MIB);
+        } finally {
+            file.close();
+        }
+        assertEquals("length", MIB, clipboardFile.length()); //$NON-NLS-1$
+
+        clipboard.dispose();
+    }
+
+    @Test
+    public void testSmallerLargeCopyAfterLargeCopy() throws Exception {
+
+        BinaryContentClipboard clipboard = createClipboard();
+        BinaryContent first = createContent(6 * MIB, (byte)0x11);
+        BinaryContent second = createContent(5 * MIB, (byte)0x22);
+        BinaryContent target = createContent(7 * MIB, (byte)0);
+
+        clipboard.setContents(first, null, 0L, first.length());
+        clipboard.setContents(second, null, 0L, second.length());
+        long total = clipboard.getContents(target, null, 0L, false);
+
+        assertEquals("pasted bytes", 5L * MIB, total); //$NON-NLS-1$
+        assertEquals("first pasted byte", 0x22, readByte(target, 0L)); //$NON-NLS-1$
+        assertEquals("last pasted byte", 0x22, readByte(target, 5L * MIB - 1)); //$NON-NLS-1$
+        assertEquals("byte after the paste", 0, readByte(target, 5L * MIB)); //$NON-NLS-1$
+
+        target.dispose();
+        clipboard.dispose();
+    }
+
+    @Test
     public void testPasteFailsWhenClipboardFileCanBeNeitherRenamedNorCopied() throws Exception {
 
         assumeTrue("file locks of Windows", isWindows()); //$NON-NLS-1$
@@ -292,8 +343,8 @@ public class TestBinaryContentClipboard {
 
     /**
      * Maps the file into memory, as <code>BinaryContent.get(File, long,
-     * long)</code> does, when it writes the clipboard file, and keeps the
-     * buffer until the end of the test.
+     * long)</code> did, when it wrote the clipboard file, and keeps the buffer
+     * until the end of the test.
      */
     private void mapFile(File file) throws Exception {
         RandomAccessFile mapped = new RandomAccessFile(file, "rw"); //$NON-NLS-1$
@@ -324,9 +375,21 @@ public class TestBinaryContentClipboard {
     }
 
     private BinaryContent createContent() {
-        BinaryContent content = new BinaryContent(new byte[16]);
+        return createContent(16, (byte)0);
+    }
+
+    private BinaryContent createContent(int length, byte value) {
+        byte[] bytes = new byte[length];
+        Arrays.fill(bytes, value);
+        BinaryContent content = new BinaryContent(bytes);
         contents.add(content);
         return content;
+    }
+
+    private int readByte(BinaryContent content, long position) throws Exception {
+        byte[] bytes = new byte[1];
+        content.get(ByteBuffer.wrap(bytes), position);
+        return bytes[0] & 0xFF;
     }
 
     /**
@@ -419,6 +482,12 @@ public class TestBinaryContentClipboard {
                 return systemClipboard[0];
             }
             return null;
+        }
+
+        @Override
+        public void clearContents() {
+            checkWidget();
+            systemClipboard[0] = null;
         }
 
         @Override
