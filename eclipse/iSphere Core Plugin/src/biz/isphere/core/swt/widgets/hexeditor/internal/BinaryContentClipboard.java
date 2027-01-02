@@ -28,7 +28,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.RandomAccessFile;
 import java.io.UnsupportedEncodingException;
 import java.nio.ByteBuffer;
@@ -235,8 +239,13 @@ public final class BinaryContentClipboard {
         if (clipboardFile.canWrite() && clipboardFile.length() > 0L) {
             try {
                 RandomAccessFile file = new RandomAccessFile(clipboardFile, "rw"); //$NON-NLS-1$
-                file.setLength(0L);
-                file.close();
+                try {
+                    file.setLength(0L);
+                } finally {
+                    // also when a mapped file cannot be emptied: else it stays
+                    // open and can be neither renamed nor deleted any longer
+                    file.close();
+                }
             } catch (IOException e) {
             } // ok, leave it alone
         }
@@ -254,21 +263,23 @@ public final class BinaryContentClipboard {
 
     /**
      * Paste the clipboard contents into a BinaryContent
-     * 
+     *
      * @param content
      * @param start
      * @param insert
      * @return
+     * @throws IOException when the file of a large copy can be neither renamed
+     *         nor copied; nothing has been pasted then
      */
-    public long getHexContents(BinaryContent content, String charset, long start, boolean insert) {
+    public long getHexContents(BinaryContent content, String charset, long start, boolean insert) throws IOException {
         return getContents(content, charset, start, insert);
     }
 
-    public long getTextContents(BinaryContent content, String charset, long start, boolean insert) {
+    public long getTextContents(BinaryContent content, String charset, long start, boolean insert) throws IOException {
         return getContents(content, charset, start, insert);
     }
 
-    public long getContents(BinaryContent content, String charset, long start, boolean insert) {
+    public long getContents(BinaryContent content, String charset, long start, boolean insert) throws IOException {
 
         long total = tryGettingFiles(content, start, insert);
         if (total >= 0L) {
@@ -367,7 +378,7 @@ public final class BinaryContentClipboard {
      * The file is being reference counted. It will be deleted as soon as no
      * javahexeditor process is referencing it anymore.
      */
-    private long tryGettingFileByteArray(BinaryContent content, long start, boolean insert) {
+    private long tryGettingFileByteArray(BinaryContent content, long start, boolean insert) throws IOException {
 
         File lastPaste = (File)myClipboard.getContents(FileByteArrayTransfer.getInstance());
         if (lastPaste == null) {
@@ -396,7 +407,7 @@ public final class BinaryContentClipboard {
             if (lastPaste.exists() || (lock != null && lock.exists())) {
                 return 0L;
             }
-            clipboardFile.renameTo(lastPaste);
+            moveOrCopyFile(clipboardFile, lastPaste);
             myClipboard.setContents(new Object[] { lastPaste }, new Transfer[] { FileByteArrayTransfer.getInstance() });
         } else {
             lock = getLockFromFile(lastPaste);
@@ -426,6 +437,48 @@ public final class BinaryContentClipboard {
         }
 
         return total;
+    }
+
+    /**
+     * Moves a file to a new name. A file, that cannot be renamed, is copied: on
+     * Windows a file, that has been written through a memory mapped buffer,
+     * e.g. by {@link BinaryContent#get(File, long, long)}, cannot be renamed
+     * until the buffer has been garbage collected.
+     *
+     * @param file - file to move
+     * @param newFile - new name of the file
+     * @throws IOException when the file can be neither renamed nor copied; a
+     *         partly written copy has been deleted then
+     */
+    private static void moveOrCopyFile(File file, File newFile) throws IOException {
+        if (file.renameTo(newFile)) {
+            return;
+        }
+
+        try {
+            copyFile(file, newFile);
+        } catch (IOException e) {
+            newFile.delete();
+            throw e;
+        }
+    }
+
+    private static void copyFile(File file, File newFile) throws IOException {
+        InputStream in = new FileInputStream(file);
+        try {
+            OutputStream out = new FileOutputStream(newFile);
+            try {
+                byte[] buffer = new byte[64 * 1024];
+                int count;
+                while ((count = in.read(buffer)) > 0) {
+                    out.write(buffer, 0, count);
+                }
+            } finally {
+                out.close();
+            }
+        } finally {
+            in.close();
+        }
     }
 
     private long tryGettingFiles(BinaryContent content, long start, boolean insert) {

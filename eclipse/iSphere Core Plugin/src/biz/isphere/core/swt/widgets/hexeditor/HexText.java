@@ -143,6 +143,19 @@ public final class HexText extends Composite implements IGoToTarget {
     }
 
     /**
+     * Used to notify, that the copied bytes have not been pasted, because the
+     * file of a large copy could be neither renamed nor copied.
+     */
+    public static interface PasteFailedListener extends EventListener {
+        /**
+         * Notifies the listener, that the copied bytes have not been pasted.
+         *
+         * @param exception - why the file of the copy could not be copied
+         */
+        public void pasteFailed(IOException exception);
+    }
+
+    /**
      * Converts the characters of the char column to bytes of a character set.
      * It takes only a character, that the character set knows and that gives
      * exactly one byte, because the char column shows one character per byte.
@@ -291,6 +304,7 @@ public final class HexText extends Composite implements IGoToTarget {
 
     private SingleByteEncoder mySingleByteEncoder;
     private List<CharacterRefusedListener> myCharacterRefusedListeners;
+    private List<PasteFailedListener> myPasteFailedListeners;
 
     private boolean delayedInQueue = false;
     private Runnable delayedWaiting;
@@ -1777,7 +1791,9 @@ public final class HexText extends Composite implements IGoToTarget {
      * DND.CLIPBOARD clipboard contents or, if there is no selection, inserts at
      * the current caret offset. Overwrite mode replaces contents at the current
      * caret offset, unless pasting would overflow the content length, in which
-     * case does nothing.
+     * case does nothing. When the file of a large copy can be neither renamed
+     * nor copied, nothing is pasted and the {@link PasteFailedListener}s are
+     * notified.
      */
     public void paste() {
 
@@ -1789,10 +1805,16 @@ public final class HexText extends Composite implements IGoToTarget {
         long caretPos = getCaretPosition();
 
         long total;
-        if (myLastFocusedTextArea == HEX_EDITOR) {
-            total = myClipboard.getHexContents(myContent, charset, caretPos, myInserting);
-        } else {
-            total = myClipboard.getTextContents(myContent, charset, caretPos, myInserting);
+        IOException pasteException = null;
+        try {
+            if (myLastFocusedTextArea == HEX_EDITOR) {
+                total = myClipboard.getHexContents(myContent, charset, caretPos, myInserting);
+            } else {
+                total = myClipboard.getTextContents(myContent, charset, caretPos, myInserting);
+            }
+        } catch (IOException e) {
+            total = 0L;
+            pasteException = e;
         }
 
         myStart = caretPos;
@@ -1801,6 +1823,12 @@ public final class HexText extends Composite implements IGoToTarget {
 
         redrawTextAreas(true);
         restoreStateAfterModify();
+
+        // Notified last, so that the listeners of the selection, that
+        // restoreStateAfterModify() notifies, do not hide the message.
+        if (pasteException != null) {
+            notifyPasteFailedListeners(pasteException);
+        }
     }
 
     /**
@@ -2524,6 +2552,42 @@ public final class HexText extends Composite implements IGoToTarget {
 
         for (int i = 0; i < myCharacterRefusedListeners.size(); ++i) {
             myCharacterRefusedListeners.get(i).characterRefused(codePoint, charset);
+        }
+    }
+
+    /**
+     * Adds a listener to the list of listeners to be notified, when the copied
+     * bytes have not been pasted.
+     *
+     * @param listener to be notified
+     */
+    public void addPasteFailedListener(PasteFailedListener listener) {
+        if (myPasteFailedListeners == null) {
+            myPasteFailedListeners = new ArrayList<PasteFailedListener>();
+        }
+
+        myPasteFailedListeners.add(listener);
+    }
+
+    /**
+     * Removes a listener from the list of listeners to be notified, when the
+     * copied bytes have not been pasted.
+     *
+     * @param listener not to be notified any longer
+     */
+    public void removePasteFailedListener(PasteFailedListener listener) {
+        if (myPasteFailedListeners != null) {
+            myPasteFailedListeners.remove(listener);
+        }
+    }
+
+    private void notifyPasteFailedListeners(IOException exception) {
+        if (myPasteFailedListeners == null) {
+            return;
+        }
+
+        for (int i = 0; i < myPasteFailedListeners.size(); ++i) {
+            myPasteFailedListeners.get(i).pasteFailed(exception);
         }
     }
 }

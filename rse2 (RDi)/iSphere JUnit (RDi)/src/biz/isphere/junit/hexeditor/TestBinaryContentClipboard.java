@@ -9,14 +9,23 @@
 package biz.isphere.junit.hexeditor;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeTrue;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.lang.reflect.Field;
+import java.nio.ByteBuffer;
+import java.nio.MappedByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -46,6 +55,15 @@ import biz.isphere.core.swt.widgets.hexeditor.internal.BinaryContentClipboard;
  * <code>0javahexeditorPasted{0}.tmp</code>, because the number replaced
  * <code>{0}</code> as a regular expression.
  * <p>
+ * Error found with the test of the hex editor in RDi 9.6: the first paste of a
+ * large copy did nothing in most cases, without a message, but counted a
+ * reference in the lock file. The hex editor writes the clipboard file through
+ * a memory mapped buffer, and on Windows such a file cannot be renamed to the
+ * pasted file, until the buffer has been garbage collected; the result of the
+ * rename was not checked. And <code>dispose()</code> left the clipboard file
+ * open until the end of the workbench, when it could not empty it, because it
+ * was still mapped.
+ * <p>
  * The tests write nothing to the system clipboard: a clipboard of the test
  * takes its place, and the clipboard files go into a folder of the test.
  */
@@ -56,6 +74,11 @@ public class TestBinaryContentClipboard {
     private File folder;
     private File[] systemClipboard;
     private List<BinaryContent> contents;
+    private RandomAccessFile holder;
+    private FileLock lock;
+    // keeps the buffer of mapFile() and so the mapping until the end of a test
+    @SuppressWarnings("unused")
+    private MappedByteBuffer mapping;
 
     @Before
     public void setUp() throws Exception {
@@ -70,16 +93,24 @@ public class TestBinaryContentClipboard {
     }
 
     @After
-    public void tearDown() {
+    public void tearDown() throws Exception {
         // the contents first: they hold the pasted files open
         for (BinaryContent content : contents) {
             content.dispose();
         }
+        if (lock != null) {
+            lock.release();
+        }
+        if (holder != null) {
+            holder.close();
+        }
+        mapping = null;
         BinaryContentClipboard.CLIPBOARD_FOLDER_PATH = clipboardFolderPath;
         File[] files = folder.listFiles();
         if (files != null) {
             for (File file : files) {
-                file.delete();
+                // a mapped file can be deleted, when the buffer is collected
+                BinaryContentClipboard.deleteFileALaMs(file);
             }
         }
         folder.delete();
@@ -166,6 +197,117 @@ public class TestBinaryContentClipboard {
 
         assertEquals("files left", "[javahexeditorPasted0.lock, javahexeditorPasted0.tmp]", getFileNames()); //$NON-NLS-1$ //$NON-NLS-2$
         assertEquals("references of the other workbench", 1, readLock(otherLock)); //$NON-NLS-1$
+    }
+
+    @Test
+    public void testPasteOfClipboardFileThatCannotBeRenamed() throws Exception {
+
+        BinaryContentClipboard first = createClipboard();
+        BinaryContent firstContent = createContent();
+        BinaryContentClipboard other = createClipboard();
+        BinaryContent otherContent = createContent();
+        copyToClipboardFile();
+        File clipboardFile = systemClipboard[0];
+        // written like the hex editor writes it, through a mapped buffer, that
+        // has not been garbage collected yet
+        mapFile(clipboardFile);
+
+        // overwrite mode, as in the data space editor
+        long total = first.getContents(firstContent, null, 2L, false);
+        File pasted = systemClipboard[0];
+        other.getContents(otherContent, null, 2L, false);
+
+        assertEquals("pasted bytes", 4L, total); //$NON-NLS-1$
+        assertEquals("pasted file", "javahexeditorPasted0.tmp", pasted.getName()); //$NON-NLS-1$ //$NON-NLS-2$
+        assertEquals("content", "[0, 0, 1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]", readContent(firstContent)); //$NON-NLS-1$ //$NON-NLS-2$
+        assertEquals("content of the other workbench", "[0, 0, 1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]", readContent(otherContent)); //$NON-NLS-1$ //$NON-NLS-2$
+        assertEquals("references", 2, readLock(getLock(pasted))); //$NON-NLS-1$
+        if (isWindows()) {
+            assertTrue("clipboard file copied", clipboardFile.exists()); //$NON-NLS-1$
+        }
+
+        firstContent.dispose();
+        first.dispose();
+        otherContent.dispose();
+        other.dispose();
+
+        assertFalse("pasted file deleted", pasted.exists()); //$NON-NLS-1$
+        assertFalse("lock deleted", getLock(pasted).exists()); //$NON-NLS-1$
+        if (isWindows()) {
+            // dispose() could not empty the mapped clipboard file, but closed
+            // it: it can be deleted, when the buffer has been collected
+            mapping = null;
+            assertTrue("clipboard file closed", BinaryContentClipboard.deleteFileALaMs(clipboardFile)); //$NON-NLS-1$
+        }
+    }
+
+    @Test
+    public void testInsertOfClipboardFileThatCannotBeRenamed() throws Exception {
+
+        BinaryContentClipboard clipboard = createClipboard();
+        BinaryContent content = createContent();
+        copyToClipboardFile();
+        mapFile(systemClipboard[0]);
+
+        long total = clipboard.getContents(content, null, 2L, true);
+
+        assertEquals("inserted bytes", 4L, total); //$NON-NLS-1$
+        assertEquals("content", "[0, 0, 1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]", readContent(content)); //$NON-NLS-1$ //$NON-NLS-2$
+
+        content.dispose();
+        clipboard.dispose();
+    }
+
+    @Test
+    public void testPasteFailsWhenClipboardFileCanBeNeitherRenamedNorCopied() throws Exception {
+
+        assumeTrue("file locks of Windows", isWindows()); //$NON-NLS-1$
+
+        BinaryContentClipboard clipboard = createClipboard();
+        BinaryContent content = createContent();
+        copyToClipboardFile();
+        File clipboardFile = systemClipboard[0];
+        // open and locked, e.g. by another program
+        holder = new RandomAccessFile(clipboardFile, "rw"); //$NON-NLS-1$
+        lock = holder.getChannel().lock();
+
+        try {
+            clipboard.getContents(content, null, 2L, false);
+            fail("IOException expected"); //$NON-NLS-1$
+        } catch (IOException e) {
+            // expected
+        }
+
+        assertEquals("clipboard", clipboardFile, systemClipboard[0]); //$NON-NLS-1$
+        assertEquals("content", Arrays.toString(new byte[16]), readContent(content)); //$NON-NLS-1$
+        assertEquals("files left", "[javahexeditorClipboard.tmp]", getFileNames()); //$NON-NLS-1$ //$NON-NLS-2$
+
+        content.dispose();
+        clipboard.dispose();
+    }
+
+    private boolean isWindows() {
+        return File.separatorChar == '\\';
+    }
+
+    /**
+     * Maps the file into memory, as <code>BinaryContent.get(File, long,
+     * long)</code> does, when it writes the clipboard file, and keeps the
+     * buffer until the end of the test.
+     */
+    private void mapFile(File file) throws Exception {
+        RandomAccessFile mapped = new RandomAccessFile(file, "rw"); //$NON-NLS-1$
+        try {
+            mapping = mapped.getChannel().map(FileChannel.MapMode.READ_WRITE, 0L, mapped.length());
+        } finally {
+            mapped.close();
+        }
+    }
+
+    private String readContent(BinaryContent content) throws Exception {
+        byte[] bytes = new byte[(int)content.length()];
+        content.get(ByteBuffer.wrap(bytes), 0L);
+        return Arrays.toString(bytes);
     }
 
     /**

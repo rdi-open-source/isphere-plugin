@@ -8,6 +8,7 @@
 
 package biz.isphere.core.dataspaceeditor.delegates;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
@@ -212,6 +213,13 @@ public class HexDataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate 
         dataAreaText.addCharacterRefusedListener(new HexText.CharacterRefusedListener() {
             public void characterRefused(int codePoint, String charsetName) {
                 setStatusMessage(getCharacterRefusedMessage(codePoint, charsetName));
+                updateStatusLine();
+            }
+        });
+
+        dataAreaText.addPasteFailedListener(new HexText.PasteFailedListener() {
+            public void pasteFailed(IOException exception) {
+                setStatusMessage(Messages.bind(Messages.DataSpaceEditor_Copied_bytes_not_pasted_A, ExceptionHelper.getLocalizedMessage(exception)));
                 updateStatusLine();
             }
         });
