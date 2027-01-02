@@ -326,6 +326,18 @@ public class HexDataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate 
         }
     }
 
+    /**
+     * Returns the value of the byte at the caret for the status line, or
+     * <code>null</code>, when there is no byte, because the caret stands behind
+     * the last byte.
+     */
+    private Byte getValueAtCaret() {
+        if (dataAreaText.getContent() == null || dataAreaText.getCaretPosition() >= dataAreaText.getContentLength()) {
+            return null;
+        }
+        return Byte.valueOf(dataAreaText.getActualValue());
+    }
+
     @Override
     public void updateStatusLine() {
 
@@ -347,9 +359,9 @@ public class HexDataSpaceEditorDelegate extends AbstractDataSpaceEditorDelegate 
         statusMessage = null;
         if (dataAreaText != null) {
             if (dataAreaText.isSelected()) {
-                statusLine.setSelection(dataAreaText.getSelection(), dataAreaText.getActualValue());
+                statusLine.setSelection(dataAreaText.getSelection(), getValueAtCaret());
             } else {
-                statusLine.setPosition(dataAreaText.getCaretPosition(), dataAreaText.getActualValue());
+                statusLine.setPosition(dataAreaText.getCaretPosition(), getValueAtCaret());
             }
             statusLine.setInsertMode(!dataAreaText.isOverwriteMode());
         }

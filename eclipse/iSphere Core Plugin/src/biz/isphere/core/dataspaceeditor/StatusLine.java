@@ -70,7 +70,7 @@ public final class StatusLine {
     private String mode = ""; //$NON-NLS-1$
     private long start;
     private long end = -1;
-    private byte value;
+    private Byte value = Byte.valueOf((byte)0);
     private String message = ""; //$NON-NLS-1$
 
     /**
@@ -143,11 +143,13 @@ public final class StatusLine {
      * Update the position status and value.
      * 
      * @param position
-     * @param value
+     * @param value - value of the byte at the position, or <code>null</code>,
+     *        when there is no byte, e.g. behind the last byte: then the value
+     *        field stays empty
      * @see #formatPosition
      * @see #formatValue
      */
-    public void setPosition(long position, byte value) {
+    public void setPosition(long position, Byte value) {
         this.start = position;
         this.end = -1;
         this.value = value;
@@ -158,16 +160,19 @@ public final class StatusLine {
      * Update the selection status and value.
      * 
      * @param rangeSelection
-     * @param value
+     * @param value - value of the byte at the cursor, or <code>null</code>,
+     *        when there is no byte, e.g. behind the last byte: then the value
+     *        field stays empty
      * @see #formatformatSelection
      * @see #formatValue
      */
-    public void setSelection(Point rangeSelection, byte value) {
+    public void setSelection(Point rangeSelection, Byte value) {
         if (rangeSelection == null) {
             throw new IllegalArgumentException("Parameter 'rangeSelection' must not be null."); //$NON-NLS-1$
         }
         this.start = rangeSelection.x;
         this.end = rangeSelection.y - 1;
+        this.value = value;
         updateControls();
     }
 
@@ -238,7 +243,11 @@ public final class StatusLine {
         }
 
         if (isOKForUpdate(valueLabel)) {
-            valueLabel.setText(formatValue(value));
+            if (value != null) {
+                valueLabel.setText(formatValue(value.byteValue()));
+            } else {
+                valueLabel.setText(""); //$NON-NLS-1$
+            }
             valueLabel.setVisible(showValue);
         }
     }
