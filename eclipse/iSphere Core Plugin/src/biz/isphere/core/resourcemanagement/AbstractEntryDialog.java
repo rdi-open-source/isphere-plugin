@@ -225,7 +225,7 @@ public abstract class AbstractEntryDialog extends XDialog {
             return true;
         }
 
-        String fileName = getRepositoryName();
+        String fileName = getRepository();
         if (fileName.equals(Messages.EMPTY)) {
             if (okButton != null) okButton.setEnabled(false);
             setErrorMessage(Messages.Enter_a_file_name + ".");
@@ -261,18 +261,20 @@ public abstract class AbstractEntryDialog extends XDialog {
         return !checkRepositoryNameExtension(fileName) && endsWithExtension(fileName, getFileExtensions());
     }
 
-    private String getRepositoryName() {
-        return textRepository.getText().trim();
-    }
-
     private boolean checkRepositoryNameExtension(String fileName) {
         return endsWithExtension(fileName, getFileExtensionsInternal());
     }
 
+    protected boolean hasRepositoryNameExtension(String fileExtension) {
+        return endsWithExtension(getRepository(), new String[] { fileExtension });
+    }
+
     private boolean endsWithExtension(String fileName, String[] fileExtensions) {
 
+        // File names on Windows ignore the case of their letters.
         for (int idx = 0; idx < fileExtensions.length; idx++) {
-            if (fileName.endsWith("." + fileExtensions[idx])) {
+            String suffix = "." + fileExtensions[idx];
+            if (fileName.regionMatches(true, fileName.length() - suffix.length(), suffix, 0, suffix.length())) {
                 return true;
             }
         }
@@ -316,6 +318,7 @@ public abstract class AbstractEntryDialog extends XDialog {
                 textRepository.setText(repository);
             } else {
                 displayRepositoryFileNameExtensionError();
+                return;
             }
         }
 
@@ -418,7 +421,7 @@ public abstract class AbstractEntryDialog extends XDialog {
     }
 
     public String getRepository() {
-        return textRepository.getText();
+        return textRepository.getText().trim();
     }
 
     public boolean isEditBoth() {

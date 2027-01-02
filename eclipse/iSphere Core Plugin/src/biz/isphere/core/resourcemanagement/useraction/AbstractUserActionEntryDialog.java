@@ -334,9 +334,9 @@ public abstract class AbstractUserActionEntryDialog extends AbstractEntryDialog 
         // it is, because it is still used when the dialog stays open.
         boolean isSingleDomain = singleDomain;
         if (isEditRepository()) {
-            if (getRepository().endsWith("." + FILE_EXT_RSEUDA)) {
+            if (hasRepositoryNameExtension(FILE_EXT_RSEUDA)) {
                 isSingleDomain = true;
-            } else if (getRepository().endsWith("." + FILE_EXT_RSEUDAALL)) {
+            } else if (hasRepositoryNameExtension(FILE_EXT_RSEUDAALL)) {
                 isSingleDomain = false;
             } else {
                 return IDialogConstants.CANCEL_ID;

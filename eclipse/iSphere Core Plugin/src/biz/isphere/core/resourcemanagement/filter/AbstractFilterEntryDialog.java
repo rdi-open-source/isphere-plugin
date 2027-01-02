@@ -344,9 +344,9 @@ public abstract class AbstractFilterEntryDialog extends AbstractEntryDialog {
         // stays as it is, because it is still used when the dialog stays open.
         boolean isSingleFilterPool = singleFilterPool;
         if (isEditRepository()) {
-            if (getRepository().endsWith(".rseflt")) {
+            if (hasRepositoryNameExtension(FILE_EXT_RSEFLT)) {
                 isSingleFilterPool = true;
-            } else if (getRepository().endsWith(".rsefltall")) {
+            } else if (hasRepositoryNameExtension(FILE_EXT_RSEFLTALL)) {
                 isSingleFilterPool = false;
             } else {
                 return IDialogConstants.CANCEL_ID;

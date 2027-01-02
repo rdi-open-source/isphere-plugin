@@ -337,9 +337,9 @@ public abstract class AbstractCommandEntryDialog extends AbstractEntryDialog {
         // stays as it is, because it is still used when the dialog stays open.
         boolean isSingleCompileType = singleCompileType;
         if (isEditRepository()) {
-            if (getRepository().endsWith(".rsecmd")) {
+            if (hasRepositoryNameExtension(FILE_EXT_RSECMD)) {
                 isSingleCompileType = true;
-            } else if (getRepository().endsWith(".rsecmdall")) {
+            } else if (hasRepositoryNameExtension(FILE_EXT_RSECMDALL)) {
                 isSingleCompileType = false;
             } else {
                 return IDialogConstants.CANCEL_ID;
