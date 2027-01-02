@@ -428,7 +428,15 @@ public abstract class AbstractCommandEntryDialog extends AbstractEntryDialog {
 
     @Override
     protected boolean createEmptyRepository(File repository) {
-        return saveCommandsToXML(repository, singleCompileType, new RSECommand[0]);
+
+        // In repository-only mode the file name extension tells the format of
+        // the repository, as it does when the repository is read.
+        boolean isSingleCompileType = singleCompileType;
+        if (isEditRepository()) {
+            isSingleCompileType = hasRepositoryNameExtension(FILE_EXT_RSECMD);
+        }
+
+        return saveCommandsToXML(repository, isSingleCompileType, new RSECommand[0]);
     }
 
     protected abstract RSEProfile[] getProfiles();

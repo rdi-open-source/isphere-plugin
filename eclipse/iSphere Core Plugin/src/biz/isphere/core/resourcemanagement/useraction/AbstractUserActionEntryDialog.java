@@ -425,7 +425,15 @@ public abstract class AbstractUserActionEntryDialog extends AbstractEntryDialog 
 
     @Override
     protected boolean createEmptyRepository(File repository) {
-        return saveUserActionsToXML(repository, singleDomain, new RSEUserAction[0]);
+
+        // In repository-only mode the file name extension tells the format of
+        // the repository, as it does when the repository is read.
+        boolean isSingleDomain = singleDomain;
+        if (isEditRepository()) {
+            isSingleDomain = hasRepositoryNameExtension(FILE_EXT_RSEUDA);
+        }
+
+        return saveUserActionsToXML(repository, isSingleDomain, new RSEUserAction[0]);
     }
 
     protected abstract RSEProfile[] getProfiles();

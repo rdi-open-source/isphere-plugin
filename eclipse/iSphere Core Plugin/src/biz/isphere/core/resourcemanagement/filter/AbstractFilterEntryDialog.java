@@ -435,7 +435,15 @@ public abstract class AbstractFilterEntryDialog extends AbstractEntryDialog {
 
     @Override
     protected boolean createEmptyRepository(File repository) {
-        return saveFiltersToXML(repository, singleFilterPool, new RSEFilter[0]);
+
+        // In repository-only mode the file name extension tells the format of
+        // the repository, as it does when the repository is read.
+        boolean isSingleFilterPool = singleFilterPool;
+        if (isEditRepository()) {
+            isSingleFilterPool = hasRepositoryNameExtension(FILE_EXT_RSEFLT);
+        }
+
+        return saveFiltersToXML(repository, isSingleFilterPool, new RSEFilter[0]);
     }
 
     protected abstract RSEProfile[] getProfiles();
